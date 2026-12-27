@@ -38,10 +38,12 @@ Open <http://127.0.0.1:4173/>.
 3. Edit the EQ. Choose a filter for each band (Peak, Low shelf, High shelf, Band pass, Low pass, High pass, or All pass), then set frequency, gain, and Q. Bands accept 20 Hz to 20 kHz, -12 dB to +12 dB gain, and Q 0.25 to 8. The global gain slider also runs from -12 dB to +12 dB. The chart redraws from the draft values as you edit.
 4. Click **Apply changes** to write the changed bands and global gain to the dongle's RAM. Tiny Control reads the values back and reports a mismatch if the device did not accept them.
 5. Click **Save to flash** to store the applied state in the selected user preset. The button is disabled while edits are pending, so apply first. After saving, wait a few seconds and replug the dongle to confirm the preset survived.
-6. Move the **Volume** slider and click **Set volume** to change hardware volume from 0 to 60. The app reads the value back after each change.
-7. UAC mode is shown in the same panel. Tiny Control reads the current mode. Switching it is experimental and guarded by a confirmation, as described under [Limits and safety](#limits-and-safety).
-8. Click **Export JSON** to download a snapshot of the current device state, including firmware, preset, bands, global gain, volume, UAC version, and preset names.
-9. Open **HID log** at the bottom of the page to inspect every frame sent and received in the session. **Copy log** copies the log for a problem report.
+6. Select a user preset and click **Rename preset** to change its name. Only letters, digits, and underscores are kept, up to 8 characters. The app writes the name directly to the dongle and reads it back.
+7. Click **Import JSON** to load bands and global gain from a Tiny Control export into the draft. The button is available when there are no pending draft edits. Review the values, then click **Apply changes**. Import does not write the dongle.
+8. Move the **Volume** slider and click **Set volume** to change hardware volume from 0 to 60. The app reads the value back after each change.
+9. UAC mode is shown in the same panel. Tiny Control reads the current mode and can switch it after you confirm. Switching re-enumerates the dongle and interrupts audio; reconnect after the new USB PID appears. See [Limits and safety](#limits-and-safety).
+10. Click **Export JSON** to download a schema version 1 snapshot of the current device state, including firmware, preset, bands, global gain, volume, UAC version, and preset names. See [Preset JSON files](#preset-json-files).
+11. Open **HID log** at the bottom of the page to inspect every frame sent and received in the session. **Copy log** copies the log for a problem report.
 
 Selecting another preset, clicking **Reload**, or disconnecting with unsaved edits opens a confirmation dialog. Confirming discards the draft. The app then switches the preset, reloads the device state, or closes the connection.
 
@@ -49,9 +51,50 @@ Selecting another preset, clicking **Reload**, or disconnecting with unsaved edi
 
 - Factory presets, Close EQ, and unrecognized presets are read-only. Editing is enabled only after you select User 1, User 2, or User 3.
 - Save requires Apply first. The button stays disabled while the draft has unsaved changes, so flash receives the state that was just read back.
-- UAC mode is read from the device. Switching it is experimental on TINY A firmware `1.3.0`: the official web client uses command `0x20` for other FiiO models, and a UAC 1.0 re-enumeration may remove the vendor HID control channel. Audio pauses during the switch. If the device disappears, replug it. If the HID channel is still missing, restore UAC 2.0 from the FiiO Android app. The app requires you to check the confirmation box before it sends the switch. This write was not exercised during validation.
+- Applied RAM changes survive user and factory preset switches. **Reload** discards only draft edits and reads the current RAM state; replug the dongle to discard applied changes that were not saved.
+- Preset names use up to eight ASCII letters, digits, or underscores. Existing stored names may contain other characters from other apps, but a rename through this app normalizes the name to that set.
+- Import validates the file and replaces only the draft. It does not write or save the dongle, and it is disabled while the draft has unsaved edits.
+- UAC switching is verified on TINY A firmware `1.3.0`. UAC 1.0 appears as USB PID `0x0146`, and UAC 2.0 returns to `0x0147`. The HID control channel remained available in both modes on the reference unit, but audio pauses and the app disconnects during the switch, so reconnect after the new PID appears. If the dongle does not come back, replug it. If control still fails, restore UAC 2.0 from the FiiO Android app. The app requires you to check the confirmation box before it sends the switch. Other firmware versions have not been tested.
 - The HID control channel has no authentication. Any page or local process that can open the HID interface, or any WebHID page you grant access to, can rewrite the PEQ. Treat the dongle as a trusted local USB peripheral and only run code you trust.
-- The app does not update firmware, reset to factory settings, rename presets, or control LEDs or channel balance.
+- The app does not update firmware, reset to factory settings, or control LEDs or channel balance.
+
+## Preset JSON files
+
+**Export JSON** downloads the current state with schema version `1`. **Import JSON** accepts only a file whose `app` field is `"Tiny Control"`. Older exports without `schemaVersion` are treated as version `1`. The required fields are:
+
+| Field | Rule |
+| --- | --- |
+| `app` | Must be `"Tiny Control"`. |
+| `schemaVersion` | Optional. If present, must be `1`. |
+| `globalGain` | Number from -12 to +12 dB. |
+| `bands` | Exactly the current device's band count, which is 10 on TINY A firmware 1.3.0. |
+| `bands[].position` | Zero-based band index and must match the array position. |
+| `bands[].gain` | Number from -12 to +12 dB. |
+| `bands[].frequency` | Number from 20 to 20000 Hz. |
+| `bands[].qValue` | Number from 0.25 to 8. |
+| `bands[].filterType` | Integer: 0 Peak, 1 Low shelf, 2 High shelf, 3 Band pass, 4 Low pass, 5 High pass, 6 All pass. |
+
+The export also contains `exportedAt`, device information, firmware, preset IDs and labels, volume, UAC version, and preset names. Import uses only `globalGain` and `bands` and ignores those informational fields. FiiO PEQ XML is not accepted. A minimal import file looks like this:
+
+```json
+{
+  "app": "Tiny Control",
+  "schemaVersion": 1,
+  "globalGain": 7,
+  "bands": [
+    { "position": 0, "gain": 3.7, "frequency": 15000, "qValue": 3.81, "filterType": 0 },
+    { "position": 1, "gain": 0.7, "frequency": 21, "qValue": 5.41, "filterType": 0 },
+    { "position": 2, "gain": -2.4, "frequency": 98, "qValue": 0.49, "filterType": 0 },
+    { "position": 3, "gain": -7.5, "frequency": 13000, "qValue": 6.82, "filterType": 0 },
+    { "position": 4, "gain": 5.8, "frequency": 7000, "qValue": 2.9, "filterType": 0 },
+    { "position": 5, "gain": -0.9, "frequency": 160, "qValue": 2.8, "filterType": 0 },
+    { "position": 6, "gain": 2.2, "frequency": 530, "qValue": 0.7, "filterType": 0 },
+    { "position": 7, "gain": -2.9, "frequency": 5500, "qValue": 4.81, "filterType": 0 },
+    { "position": 8, "gain": -3.1, "frequency": 7100, "qValue": 0.4, "filterType": 0 },
+    { "position": 9, "gain": -5.6, "frequency": 9100, "qValue": 6.22, "filterType": 0 }
+  ]
+}
+```
 
 ## Troubleshooting
 
@@ -63,7 +106,13 @@ Selecting another preset, clicking **Reload**, or disconnecting with unsaved edi
 
 **A write reports a mismatch.** Wait a moment and click **Reload** to read the current state. Confirm that the selected preset is User 1, User 2, or User 3. Preset switches can take several seconds, so read again before retrying.
 
-**The device disappears after a UAC switch.** Replug the dongle. If the HID control channel is still missing, restore UAC 2.0 from the FiiO Android app.
+**Applied changes still show after switching presets.** Preset switches do not reload the saved preset. Replug the dongle to load the saved state, or save the current state to flash first.
+
+**Import JSON is disabled.** Select User 1, User 2, or User 3. Apply or discard the current draft edits before importing another file.
+
+**A rename removes punctuation.** The app accepts only ASCII letters, digits, and underscores for preset names. Stored names from other apps can still be displayed with other characters.
+
+**The app disconnects after a UAC switch.** This is expected: the dongle re-enumerates with a new PID (UAC 1.0 `0x0146`, UAC 2.0 `0x0147`). Click **Connect TINY A** and choose it again. If the dongle does not come back, replug it. If the HID control channel is still missing, restore UAC 2.0 from the FiiO Android app.
 
 **The dongle was replugged.** Reconnect in the app after it enumerates again.
 

@@ -1,0 +1,10 @@
+Connected: FIIO SNOWSKY TINY A (path b'DevSrvsID:4295452185')
+firmware 1.3.0 active 162
+select 160 {'acknowledged': True, 'confirmed': True, 'active': 160}
+band 1 before: {'position': 0, 'gain': 3.9, 'frequency': 15000, 'qValue': 3.82, 'filterType': 0}
+switch to factory 0: {'acknowledged': True, 'confirmed': True, 'active': 0}
+band 1 on factory 0: {'position': 0, 'gain': 0.0, 'frequency': 32, 'qValue': 0.71, 'filterType': 0}
+switch back to 160: {'acknowledged': True, 'confirmed': True, 'active': 160}
+band 1 after factory round trip: {'position': 0, 'gain': 3.9, 'frequency': 15000, 'qValue': 3.82, 'filterType': 0}
+factory round trip reloaded saved baseline: False
+leave 162 {'acknowledged': True, 'confirmed': True, 'active': 162}

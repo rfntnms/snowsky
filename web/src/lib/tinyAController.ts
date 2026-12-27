@@ -12,6 +12,7 @@ import {
   REPORT_ID,
   REPORT_PAYLOAD_LENGTH,
   TINY_A_PRODUCT_ID,
+  TINY_A_UAC1_PRODUCT_ID,
   TINY_A_VENDOR_ID,
   USER_PRESET_IDS,
   decodeBand,
@@ -24,9 +25,11 @@ import {
   encodeBand,
   encodeGain,
   encodePresetId,
+  encodePresetName,
   encodeUacVersion,
   encodeVolume,
   isUserPresetId,
+  isTinyAProductId,
   normalizeBand,
   type EqBand,
   type TinyADeviceInfo,
@@ -116,7 +119,7 @@ function reportIds(device: HIDDevice): TinyADeviceInfo["reportIds"] {
 function isTinyA(device: HIDDevice): boolean {
   return (
     device.vendorId === TINY_A_VENDOR_ID &&
-    device.productId === TINY_A_PRODUCT_ID &&
+    isTinyAProductId(device.productId) &&
     /SNOWSKY TINY A/i.test(device.productName)
   );
 }
@@ -181,7 +184,10 @@ export class TinyAController {
       );
     }
     const devices = await navigator.hid.requestDevice({
-      filters: [{ vendorId: TINY_A_VENDOR_ID, productId: TINY_A_PRODUCT_ID }],
+      filters: [
+        { vendorId: TINY_A_VENDOR_ID, productId: TINY_A_PRODUCT_ID },
+        { vendorId: TINY_A_VENDOR_ID, productId: TINY_A_UAC1_PRODUCT_ID },
+      ],
     });
     const device = devices.find((candidate) => isTinyA(candidate));
     if (!device) {
@@ -461,6 +467,10 @@ export class TinyAController {
     return decodePresetName(presetId, reply.payload);
   }
 
+  async setPresetName(presetId: number, name: string): Promise<SetResult> {
+    return this.requestSet(COMMAND.PEQ_NAME, encodePresetName(presetId, name), true, 3000);
+  }
+
   async readSnapshot(): Promise<TinyASnapshot> {
     const firmware = await this.getFirmware();
     const eqCount = await this.getEqCount();
@@ -592,7 +602,7 @@ export class TinyAController {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(
-        `UAC switch did not complete (${message}). The dongle may have re-enumerated. Replug it, then reconnect; if HID remains unavailable, restore UAC 2.0 from the FiiO Android app.`,
+        `UAC switch re-enumerated the dongle (${message}). Reconnect to the new USB PID (UAC 1.0: 0x0146, UAC 2.0: 0x0147). If it does not return, replug it; if it still fails, restore UAC 2.0 from the FiiO Android app.`,
       );
     }
   }

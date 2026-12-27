@@ -27,7 +27,9 @@
    `[0xAA|0xBB, 0x0A|0x0B, seq_hi, seq_lo, cmd, len, payload..., crc8, 0xEE]`.
    An explicit HID Report ID `7` precedes this frame on the wire. The main PEQ commands are `0x15` (band), `0x16` (preset), `0x17` (global gain), `0x18` (band count), `0x19` (save), `0x1A` (EQ switch), `0x1B` (reset), and `0x0B` (firmware version). [2][14]
 6. **User-slot numbering is firmware-version-dependent, and the `1.3.0` save path is now verified.** Current web UI code labels the three user presets `160`, `161`, `162`. On live firmware `1.3.0`, the official Device page rendered three custom presets from those slots (two named decodes from `0xA0`/`0xA1`, plus a third custom label), strongly supporting `160–162` as the user slots there. The older open-source hardware notes for firmware `1.00` instead used commit-capable user-flash slots `7`, `8`, `9`. The active preset was `10` initially and `162` after navigation. The follow-up app pass showed that the original curve is stored in User 3 (`162`) and that `10` is the working-copy context after band writes; the app keeps the chosen user-preset edit target separate from the device-reported preset. `SAVE 0x19` with payload `a0` was confirmed to persist User 1 across a physical replug on `1.3.0`; the slot was restored from backup and all three user slots matched again after a second replug. [2][7][14][29][30]
-7. **UAC status read works live, but UAC switching is not yet a safe web feature.** `0x20` `UAC_VERSION` returned `01` on the live device, so firmware support for reading it is confirmed. The official product page says the web interface can change UAC, while the current web UI gates the UAC widget away from TINY A and the official TINY FAQ describes Android control. No UAC write has been validated; switching may re-enumerate the dongle and remove the HID control channel. Keep the write path gated and clearly experimental. [2][3][5][6][13][14][28][29]
+7. **UAC status and switching work on live firmware 1.3.0, but switching re-enumerates the USB device.** `0x20` `UAC_VERSION` returned `01`. Writing `[0]` re-enumerated the dongle as PID `0x0146` (UAC 1.0, USB full speed), read back `00`, and kept the vendor HID interface available. Writing `[1]` over PID `0x0146` returned it to PID `0x0147` (UAC 2.0, USB high speed) and read back `01`. The app accepts both PIDs and requires confirmation and a reconnect. The official web UI still gates the UAC widget away from TINY A, and the official TINY FAQ describes Android control. Other firmware versions are untested. [2][3][5][6][13][14][29][31]
+8. **Save timing and flash reload limits are now characterized for live 1.3.0.** `0x19` returned the short acknowledgement after `0.048 s`, and no unsolicited report appeared during a 25-second listen. Exact flash commit time cannot be observed without removing power. Applied RAM edits survived same-preset, cross-user, factory-preset, and `0x1B` probes; only a physical replug reloaded the saved preset. [29][31][32]
+9. **Preset names use a verified `0x30` write path.** The official client sends the preset ID followed by UTF-8 bytes, limited to eight characters and ASCII word characters. On live `1.3.0`, `[0xA1]` plus `TEST_123` read back exactly and survived a physical replug without a `0x19` save. Stored legacy names can contain non-UTF-8 bytes, so display decoding must remain tolerant. [2][29][32]
 
 ## 1. Scope, evidence, and limitations
 
@@ -322,8 +324,8 @@ and reply payload bytes begin at offset 6 unless noted.
 | `0x18` | `PEQ_COUNT` | Get: empty. A set form with payload `[1]` is described as "apply" in older notes; the current client uses the command to read the count. | Read reply byte 6 is the band count; TINY A reports 10. | [WEB][HW] for read; count=10. |
 | `0x19` | `PEQ_SAVE` | Set: `[presetId]` as selected by the client. | No ordinary data reply; short `00 EE ...` acknowledgement and delayed unsolicited update reported. | [WEB][HW][LIVE] Older `1.00` tests committed user slots `7`/`8`/`9`. On live `1.3.0`, `SAVE` with payload `a0` committed User 1; the change survived a physical replug, was restored from backup, and all three slots matched after a second replug. No unsolicited broadcast was seen during a 12-second listen. [29][30] |
 | `0x1A` | `PEQ_SWITCH` | Get: empty. Set: one byte 0/1. | Read byte 6. | [HW] command worked in older hardware experiments, but the current client treats TINY A/B as always enabled and does not send it. [LIVE] timed out on live firmware `1.3.0`; treat as unsupported and do not expose an EQ-off switch in the MVP. |
-| `0x1B` | `RESET_PRE` | Set: empty | Resets PEQ. | [WEB][HW] |
-| `0x30` | `PEQ_NAME` | Get: `[presetIndex]`. Set: preset index bytes followed by name bytes. | Read returns name bytes; current client removes trailing NULs. | [WEB] Current client enables custom-preset-name editing for TINY A/B (max 8 characters, stripped to word characters). [LIVE] Reading names for IDs 160/161 returned payload `[id, 8 name bytes]`; the official page decoded them into two custom buttons and a third custom label (consistent with 162). CRCs can be omitted. Name writes were not validated. |
+| `0x1B` | `RESET_PRE` | Set: empty | Resets PEQ. | [WEB][HW] Documented as reset PEQ to flat. [LIVE] `SET 0x1B` returned a short acknowledgement but left the User 1 working copy unchanged in one probe. Do not rely on it as reset or reload. [29][32] |
+| `0x30` | `PEQ_NAME` | Get: `[presetIndex]`. Set: preset index bytes followed by name bytes. | Read returns name bytes; current client removes trailing NULs. | [WEB] Current client enables custom-preset-name editing for TINY A/B (max 8 characters, stripped to word characters). [LIVE] Reading names returns the preset ID plus name bytes; legacy names can contain non-UTF-8 bytes. Writes verified for an 8-character ASCII name, with exact readback and persistence across replug. See section 4.13. [29][32] |
 | `0x01` | `VOL_MAX` | Get: empty (generic). Set: `[max]` (60 or 120). | Read byte 6 if supported. | [WEB] Generic get/set command; [HW] reported write-only with 60 = 60 A and 120 = 120 B steps. [LIVE] timed out on firmware `1.3.0`; treat as unsupported. |
 | `0x02` | `VOL_OUTPUT` | Get: empty. Set: `[0..60]`. | Read byte 6. | [WEB] Generic command; product page claims precise web volume control [5]. [HW] reported volume read/write working. [LIVE] read returned `0x3c` (60); live writes were not reported. Verify exact steps before exposing a slider. |
 | `0x04` | `FILTER_MODE` | Get: empty. Set: `[mode]`. | Read byte 6. | [WEB] Generic; [HW] reported read acknowledgements without usable data on TINY A. [LIVE] timed out on firmware `1.3.0`; treat as unsupported. |
@@ -331,7 +333,7 @@ and reply payload bytes begin at offset 6 unless noted.
 | `0x07` | `VOL_BALANCE` | Get: empty. Set: two bytes. | Read bytes 6–7. Current encoder uses `[0, value]` for positive and `[value, 0]` for negative; hardware notes identify the wire layout as `[RIGHT, LEFT]` and concluded `[0,12]` is LEFT-dominant. | [WEB][HW] Exists and was tested, but sign semantics were easy to invert in hardware tests. [LIVE] read returned `00 00`. A listening test is needed for writes. |
 | `0x08` | `VOL_OUTPUT_SWITCH` | Get: empty. Set: `[0/1]`. | Read byte 6. | [WEB] Generic. [LIVE] timed out on firmware `1.3.0`; treat as unsupported. |
 | `0x12` | `MIC_SWITCH` | Get: empty. Set: `[0/1]`. | Read byte 6. | [WEB] Generic; [14] reports read/write verified. |
-| `0x20` | `UAC_VERSION` | Get: empty (generic). Set: `[0/1]`. | Read byte 6; 0 = UAC 1.0, 1 = UAC 2.0 in the UI. | [WEB] command exists and the widget is product-gated away from TINY A in the current web UI. [LIVE] GET **returned `01`** on the target, so the firmware supports reading it. A write was not attempted; see section 5.3 for the re-enumeration risk. |
+| `0x20` | `UAC_VERSION` | Get: empty (generic). Set: `[0/1]`. | Read byte 6; 0 = UAC 1.0, 1 = UAC 2.0 in the UI. | [WEB] command exists and the widget is product-gated away from TINY A in the current web UI. [LIVE] GET **returned `01`**. Writes `[0]` and `[1]` were verified on 1.3.0; the device re-enumerated between PID `0x0146` and `0x0147`, and the HID interface remained available in both modes. See section 4.12. |
 | `0x21` | `RESET_TO_FACTORY` | Set: `[0]`. | Device reset. | [WEB] Destructive; omit from initial implementation. |
 | `0x33` | `LED_CTRL` | Get: `[ledIndex]`. Set: `[index, brightness, R, G, B, mode]`. | Reply has a six-byte LED record. | [WEB] Generic; hardware tests accepted frames but saw no LED change on TINY A. Product page says the RGB indicator is turned off via the **Android app**, not web. Do not rely on this. |
 
@@ -444,7 +446,8 @@ set:
   `0xA0`/`0xA1`, plus the third user slot at `162`.
 - Reading `0x30` names for IDs `160` and `161` returned payloads of the form
   `[id, 8 name bytes]`; those names were the two garbled strings. The replies
-  could omit CRC/trailer bytes. No name write was validated. [29]
+  could omit CRC/trailer bytes. No name write was validated in that pass; a
+  later pass is recorded in section 4.13. [29]
 
 FiiO's FAQ confirms seven factory presets and three user-custom PEQ presets, but
 does not publish the numeric slot IDs. [7]
@@ -570,6 +573,64 @@ The high-Q rounding is a real firmware behavior. A strict `0.011` Q readback
 tolerance would reject valid writes; the app uses `0.031`, and the restore
 helper compensates writes until the readback matches.
 
+### 4.12 App Save and UAC validation (follow-up pass)
+
+The production app was tested again in Chrome after the v0.1 UI rework. A
+fresh pre-test backup was taken because User 3's global gain was `−3.0 dB` in
+the current device state. The older backup from the first pass recorded
+`−2.0 dB` and was not used for this run.
+
+- **App-driven Save:** User 1 (`TINC2,`) band 1 gain was changed from
+  `+3.7 dB` to `+4.7 dB` with the app slider, applied, then saved with the
+  **Save to flash** button and its confirmation dialog. The app showed
+  `Save acknowledged for User 1 · TINC2,.`. After a physical replug, User 1
+  still read `+4.7 dB`.
+- **Restore:** User 1 was restored from the fresh backup with the native
+  helper. After another physical replug, User 1, User 2, and User 3 all matched
+  the fresh backup, including User 3's `−3.0 dB` global gain.
+- **UAC 2.0 to 1.0:** `SET 0x20 [0]` caused an immediate read error and USB
+  re-enumeration. The dongle returned as USB full-speed PID `0x0146`, UAC
+  status read `00`, and the HID interface remained available. Firmware,
+  volume, preset, and band reads worked over PID `0x0146`.
+- **UAC 1.0 to 2.0:** `SET 0x20 [1]` over PID `0x0146` re-enumerated the
+  dongle back to USB high-speed PID `0x0147`; UAC status read `01`.
+- **App round trip:** Chrome disconnected the app during each switch. The
+  app was updated to accept both product IDs; after the filter change, the
+  reconnect chooser listed PID `0x0146`, the app showed UAC 1.0 as current,
+  and the same sequence returned it to PID `0x0147` and UAC 2.0.
+- **Final check:** firmware `1.3.0`, UAC byte `1`, volume `60`, active preset
+  `162`, and all three user presets matched the fresh backup.
+
+The native and browser logs are in [`backups/logs/`](../../backups/logs/),
+covering files `08` through `18`; the fresh backup and expected app-save state
+are in [`backups/`](../../backups/). This validates firmware `1.3.0` on the
+reference unit only.
+
+### 4.13 Save timing, naming, and reload probes
+
+- **Save timing:** after a RAM-only User 1 band change, `SET 0x19` returned the
+  short acknowledgement in `0.048 s`. No unsolicited report arrived during a
+  25-second listen. The saved value was still present in RAM after switching
+  away and back, but a later probe showed that switches do not reload flash.
+  Exact flash commit time remains unobservable without removing power.
+- **Name write:** User 2 was temporarily changed to `TEST_123`. The `0x30`
+  payload was `a1 54 45 53 54 5f 31 32 33` (preset ID plus eight ASCII bytes).
+  The device echoed the name, immediate readback matched, and the name survived
+  a physical replug without a `0x19` save. The original raw name
+  `a146554e98017c0000` was then restored exactly.
+- **App rename:** the production app renamed User 2 from `FUN|` to `TINY_UI`
+  through the new rename modal. A native read after Chrome closed returned
+  `TINY_UI`. The original raw bytes were restored afterward.
+- **Reload:** a RAM-only band change to `+3.9 dB` stayed in place after setting
+  the same preset again, switching to User 2 and back, switching to factory
+  preset `0` and back, and sending `SET 0x1B`. That command returned a short
+  acknowledgement but did not reset the working copy. Only a replug reloaded
+  the saved preset.
+
+The fresh backup, name-test record, and logs `19` through `31` are under
+[`backups/`](../../backups/). The app keeps Reload for draft edits and reads
+the current RAM state; it does not offer a Revert to saved button.
+
 ## 5. Features and capability/version discovery
 
 ### 5.1 Features exposed by TINY A, by evidence strength
@@ -579,11 +640,11 @@ helper compensates writes until the readback matches.
 | 10-band PEQ read/write, filter type, gain, frequency, Q | [DOC][WEB][HW] Confirmed by product page, current web code, and hardware project. This is the core viable WebUI feature. |
 | Seven factory presets + three user-customized presets | [DOC][HW][LIVE] Confirmed functionally by FiiO FAQ and hardware. User-slot numbering appears firmware-version-dependent: `160–162` on live `1.3.0`; `7–9` in older `1.00` notes (section 4.7). |
 | Global preamp/gain | [WEB][HW][LIVE] Current web reads/writes `0x17`; hardware project verified ±12 dB behavior; v0.1 live pass verified `−2.0 → −1.0 → −2.0 dB` with readback. |
-| Save PEQ to device | [WEB][HW][LIVE] Command `0x19` committed User 1 (`0xA0`) on live `1.3.0`; the change survived a physical replug and the restored state was verified after a second replug. Exact commit timing remains uncharacterized. |
-| Custom preset names | [WEB][LIVE] Enabled for TINY A/B in the current client (max 8 chars). Live `0x30` reads for `0xA0`/`0xA1` returned `[id, 8 name bytes]`; the Device page rendered those names plus a third custom label for the third custom slot. Name encoding/writes need confirmation. |
+| Save PEQ to device | [WEB][HW][LIVE] Command `0x19` committed User 1 (`0xA0`) on live `1.3.0`; the change survived a physical replug and the restored state was verified after a second replug. The short acknowledgement arrived after `0.048 s`; no unsolicited report appeared within 25 seconds. Exact flash commit time remains unobservable without removing power. |
+| Custom preset names | [WEB][LIVE] Enabled for TINY A/B in the current client (max 8 chars, ASCII word characters). Live writes of the preset ID plus an 8-character name read back exactly and survived a physical replug without `0x19`. Legacy stored names can contain invalid UTF-8, so display decoding is tolerant. [29][32] |
 | Firmware version | [WEB][HW][LIVE] Read via `0x0B`. Live `1.3.0` returned payload `[01 03 00]`; older `1.00` hardware notes report ASCII version bytes. Current official files advertise 1.3.0 (A) and 1.4.0 (B) as of the research date. [10][11][12][28][29] |
 | Volume control / max volume | [WEB][DOC][HW][LIVE] `0x02` live read returned 60; current client has `0x01`/`0x02`; product page advertises precise volume via web. `0x01` timed out on live `1.3.0` (unsupported); `0x02` write/readback was verified live (`60 → 59 → 60`). |
-| UAC 1.0/2.0 switch | [WEB][LIVE][CONFLICT] `0x20` live GET returned `01`, so reading UAC status works. The current web widget is product-gated away from TINY A [2][3]; service docs disagree (web vs Android) [5][6]; an older hardware build found it Android-only [13][14]. A UAC write is unverified and may remove the HID channel; the app keeps it behind an explicit experimental confirmation. |
+| UAC 1.0/2.0 switch | [WEB][LIVE] `0x20` live GET returned `01`. Writes `[0]` and `[1]` were verified on firmware `1.3.0`; the dongle re-enumerated between PID `0x0146` (UAC 1.0, USB full speed) and PID `0x0147` (UAC 2.0, USB high speed), and the HID interface remained available in both modes. The official web widget is still product-gated away from TINY A [2][3], and service docs disagree [5][6]; an older hardware build found it Android-only [13][14]. The app requires confirmation and a reconnect. [29][31] |
 | DAC digital filter mode | [WEB] generic `0x04`; [LIVE] timed out on `1.3.0`; [HW] older notes report read acknowledgements without usable data. Treat as unsupported. |
 | Channel balance | [WEB][HW][LIVE] generic `0x07`; live read returned `00 00`; hardware notes tested it but reported the wire layout/semantics as `[RIGHT, LEFT]`. Verify by listening before exposing writes. |
 | In-line mic switch | [WEB][HW] generic `0x12`; hardware notes report read/write verified. Not part of the current TINY A-specific web capability set. |
@@ -630,26 +691,30 @@ selection widget. However:
 4. The hardware project, working from an earlier web build and live USB
    captures, concluded that UAC switching was Android-app-only at that time.
    [13][14]
-5. **The live `1.3.0` device answered a read of `0x20` with `01`.** This proves
-   that the opcode is implemented for reading on TINY A, even though the current
-   web UI does not surface the control. No write was attempted in the live test.
-   [29]
+5. **The live `1.3.0` device answered a read of `0x20` with `01` and accepted
+   writes of `[0]` and `[1]`.** This proves that the opcode is implemented for
+   reading and writing on TINY A, even though the official web UI does not
+   surface the control. UAC 1.0 re-enumerated as PID `0x0146`; UAC 2.0 returned
+   as PID `0x0147`. HID control remained available in both modes. [29][31]
 
 The static and live evidence therefore separate two questions:
 
 - **Reading UAC version:** implemented and verified live via `0x20`; a custom UI
   could show the status, but it should not assume the current official WebUI's
   product gating reflects firmware capability.
-- **Changing UAC version:** still unverified and risky. The current web UI hides
-  the control for TINY A, service documents disagree, and the hardware notes
-  warn that a UAC1 re-enumeration may leave no vendor HID channel with which to
-  switch back. A write should only be attempted with a documented recovery path
-  (including the Android app or a known power/replug sequence). [2][3][5][6][14][28][29]
+- **Changing UAC version:** verified on firmware `1.3.0` via `0x20`, but still
+  re-enumerates the device and disconnects the app. On the reference unit the
+  HID control channel remained available under both PIDs, which allowed UAC 2.0
+  to be restored. The official web UI still hides the control for TINY A,
+  service documents disagree, and older hardware notes warned that HID might
+  disappear. Keep immediate confirmation and reconnect guidance, and keep the
+  FiiO Android app documented as a recovery path. Other firmware versions
+  remain untested. [2][3][5][6][14][28][29][31]
 
-So the product-page claim that the web interface can change UAC is not
-contradicted by the current firmware's read support, but the write path remains
-outside a safe initial WebUI. A read-only UAC status indicator is reasonable;
-a switch is not until explicitly tested.
+The custom WebHID app now has a tested UAC switch on firmware `1.3.0`; this does
+not mean the official web UI exposes one for TINY A. A UAC control is reasonable
+for tested firmware with explicit confirmation, reconnect guidance, both
+product IDs accepted, and the Android app documented as recovery.
 
 ## 6. Blockers, risks, and unknowns
 
@@ -667,7 +732,7 @@ a switch is not until explicitly tested.
 | macOS WebHID chooser accessibility quirk | Low | On the live target, macOS AX exposed the chooser as an empty table even though rows were visible; clicking inside the table enabled Connect. FiiO's chooser behaved the same way. | Tell users to click a device row; verify in Chrome and Edge. This is a chooser UX issue, not a transport blocker. |
 | Reply CRC/trailer omitted on some commands | Medium | `0x0B` firmware and `0x30` PEQ_NAME replies can omit the CRC and/or include stale trailing bytes; a strict parser would discard valid data. | Validate header, direction, command, and payload length; parse through the payload and ignore missing/stale CRC/trailer bytes. |
 | Unsupported commands may simply time out | Medium | Live `0x01`, `0x04`, `0x08`, and `0x1A` timed out on firmware `1.3.0`, while older notes report some of them working. | Probe each capability with a bounded timeout; cache the result for the session; hide unsupported controls. |
-| UAC, LED, volume, balance, mic, name commands exposed incorrectly | Medium | Many generic commands appear in the bundle for other products; hardware evidence is incomplete or firmware-dependent. `0x20` reads but writes are untested; LED/name results are partly garbled. | Ship only the verified PEQ core first; add extra commands one at a time with hardware readback and an audible/visible check. |
+| UAC, LED, volume, balance, mic, name commands exposed incorrectly | Medium | Many generic commands appear in the bundle for other products; hardware evidence is incomplete or firmware-dependent. UAC read and write are now verified on `1.3.0`, but switching re-enumerates; LED/name results are partly garbled. | Ship only verified features; add extra commands one at a time with hardware readback and an audible/visible check. |
 | Firmware OTA / factory reset | High | Incorrect firmware or a model mismatch can make the device unusable; A/B images differ in board/USB-descriptor bytes. Current web OTA code is separate from PEQ and involves SPV40V2-specific flashing. | Exclude from the WebUI MVP. If added later, make it a separate project with a verified recovery path and user confirmation. |
 | Security boundary is only HID permission | Medium | No device auth/signing; any granted page or local process can rewrite PEQ. | Host only trusted code on a dedicated origin; strict CSP; no third-party scripts; request only vendor ID `0x2972`; do not log or embed personal data. |
 
@@ -678,14 +743,14 @@ still be checked in QA. [20][23][29]
 
 ### 6.1 Explicit unknowns / test checklist
 
-- [x] **Save on 1.3.0:** `SAVE 0x19` with payload `0xA0` committed User 1 and survived a physical replug. User 1 was restored from backup; all three slots matched the backup after a second replug. Save timing/delayed broadcast behavior is still uncharacterized. [2][14][29][30]
+- [x] **Save on 1.3.0:** `SAVE 0x19` with payload `0xA0` committed User 1 and survived a physical replug. User 1 was restored from backup; all three slots matched the backup after a second replug. The short ACK arrived after `0.048 s`; no delayed broadcast appeared within 25 seconds. Exact flash commit time remains unobservable without removing power. [2][14][29][30][32]
 - [x] **Active preset 10:** Resolved enough for the app: it behaves as the working-copy context after edits, while the original curve lives in User 3 (`162`). Keep the edit target separate from the device-reported preset. Confirm any other edge cases in later firmware. [29]
-- [ ] **Name encoding:** `0x30` returned 8 bytes for `0xA0`/`0xA1`, displayed as garbled strings. Determine the intended text encoding and how to sanitize/replace names without corrupting them. [2][29]
+- [x] **Name encoding:** `0x30` uses the preset ID plus UTF-8 name bytes. The official client strips to ASCII word characters and limits TINY A to eight characters. A live write of `TEST_123` read back exactly and survived a physical replug without `0x19`; the original invalid-UTF-8 bytes were restored exactly. [2][29][32]
 - [ ] **Firmware version format:** live 1.3.0 returned `[01 03 00]`, while older notes reported ASCII. Verify how 1.4.0 and any fallback firmware encode `0x0B`, and decode accordingly rather than assuming ASCII. [2][28][29]
-- [ ] **Command support matrix for 1.3.0:** `0x01`, `0x04`, `0x08`, and `0x1A` timed out live; `0x02`, `0x06`, `0x07`, and `0x20` returned data. `0x02` volume, `0x15` bands, `0x17` global gain, and `0x19` save writes are now verified. Confirm write behavior for `0x07`, `0x12`, `0x1B`, `0x21`, and `0x33` before exposing more controls. [29]
-- [ ] **UAC write:** Reading `0x20` returned `01`. Does writing `0`/`1` work on 1.3.0, and does the HID control interface survive a UAC1 re-enumeration? Test only with a recovery path. [2][28][29]
+- [ ] **Command support matrix for 1.3.0:** `0x01`, `0x04`, `0x08`, and `0x1A` timed out live; `0x02`, `0x06`, `0x07`, and `0x20` returned data. `0x02` volume, `0x15` bands, `0x17` global gain, `0x19` save, `0x20` UAC, and `0x30` name writes are verified. `0x1B` acknowledged but left the working copy unchanged in one probe. Confirm write behavior for `0x07`, `0x12`, `0x21`, and `0x33` before exposing more controls. [29][31][32]
+- [x] **UAC write:** Reading `0x20` returned `01`. Writing `0` re-enumerated the dongle as PID `0x0146` (UAC 1.0), and writing `1` over that HID interface returned it to PID `0x0147` (UAC 2.0). HID control survived both switches on `1.3.0`; the app now accepts both PIDs after reconnecting. Other firmware versions remain untested. [2][28][29][31]
 - [ ] **CRC enforcement:** Does 1.3.0 enforce the request CRC/sequence, and would old-style zero-filled frames still work? Current web requests use real CRC/sequence; the live pass did not isolate enforcement. [2][14]
-- [ ] **Save timing on 1.3.0:** How long until the committed state is readable, and does the ~8.6 s unsolicited broadcast behavior from 1.00 still occur? [14][29]
+- [x] **Save timing on 1.3.0:** Short ACK after `0.048 s`; no unsolicited report within 25 seconds. Preset switching does not reload flash, and a replug is required to restore the saved preset. Exact flash commit time would need power-cycle instrumentation. [14][29][32]
 - [ ] **Reply framing variability:** Exactly which commands may omit CRC/trailer bytes? Use a generic tolerant parser now; gather a per-command matrix later. [29]
 - [ ] **macOS Edge and persistence:** Confirm Edge matches Chrome and test HID permission persistence across disconnect/reconnect and browser restart. [20][21]
 
@@ -788,8 +853,10 @@ Remaining work:
    original curve and that state `10` is the working-copy context after writes.
    Keep the chosen user preset as the edit/save target rather than treating `10`
    as a selectable preset; test any remaining firmware edge cases.
-4. **Name/settle details:** determine the intended 8-byte name encoding and
-   sanitization, and build a bounded readback loop for preset transitions.
+4. **Name/settle details:** the name format is resolved for `1.3.0`: preset ID
+   plus up to eight ASCII word characters, with readback and replug persistence
+   verified. Keep the tolerant display decoder for legacy names. Preset
+   transitions still need a bounded readback loop.
 5. **Recovery path:** keep an exported before-state, verify a full
    close/reopen and replug, and never write while a factory preset is the
    presumed context. [14][29]
@@ -824,25 +891,28 @@ without opening FiiO Control; no write path exists in the build.
   multi-band editing with a serialized queue, debounce, and explicit "Apply"
   rather than sending a command on every slider pixel.
 - Validate gain/frequency/Q/type client-side. Keep Q≥0.25 and avoid NaN.
-- Provide "Reset PEQ" (`0x1B`) and "Reload from device". Do not hide failures.
+- Provide Reload that reads the current RAM state, and label that applied RAM changes need a replug to discard. `0x1B` acknowledged but did not reset the working copy in the live probe; do not rely on it for reset or reload. Do not hide failures.
 
-**Exit gate:** edits are reflected in live `0x15` readbacks and audible output,
-are reversible via reload/reset, and do not persist across power cycles (so
-failed saves are visible rather than silently assumed).
+**Exit gate:** edits are reflected in live `0x15` readbacks and audible output.
+Draft edits are reversible via Reload; applied RAM edits require a replug.
+Unsaved RAM state does not persist across power cycles, so failed saves remain
+visible rather than silently assumed.
 
 #### Phase 3: Persistent save and preset management
 
 - [x] Implement `0x19` with the verified user-slot ID (`0xA0`–`0xA2` on 1.3.0,
       not `7`–`9`). Accept a short `00 EE ...` acknowledgement and tolerate a
-      delayed state broadcast if present. No delayed broadcast was observed in
-      the 12-second verification listen.
+      delayed state broadcast if present. The short ACK arrived after `0.048 s`,
+      and no delayed broadcast was observed during a 25-second listen.
 - [x] After save, replug the device and verify the user preset state. This passed
       for User 1; the restore and all-three-slot verification passed after a
       second replug.
-- Allow editing user-preset names only after capturing official `0x30` requests
-  and responses for TINY A; otherwise hide the feature.
-- Add import/export of a custom JSON schema. FiiO's proprietary PEQ XML/sharing
-  format is optional and not required for device control.
+- [x] Editing user-preset names is enabled for the verified `0x30` payload:
+  preset ID plus up to eight ASCII word characters. Readback and replug
+  persistence passed. [29][32]
+- [x] Import/export uses a documented JSON schema version `1`; import changes
+  only the draft. FiiO's proprietary PEQ XML/sharing format is optional and not
+  required for device control.
 - Keep factory presets read-only in the UI.
 
 **Exit gate:** passed. Save survived a physical replug, restore-from-backup
@@ -859,9 +929,10 @@ Only after Phase 3 is solid, evaluate:
 
 Each needs its own capture, readback, audible/visible check, and rollback story.
 Current evidence suggests several are unsupported or firmware-dependent on TINY
-A. UAC read works (`0x20` returned `01`) but UAC writes are unverified and can
-remove the HID path; firmware OTA remains out of scope. Do not include them
-merely because a generic command exists in the FiiO bundle. [2][5][6][14][29]
+A. UAC read and write work on `1.3.0` (`0x20`; PIDs `0x0146` and `0x0147`) but
+switching re-enumerates the dongle and disconnects the app. Firmware OTA remains
+out of scope. Do not include other commands merely because a generic command
+exists in the FiiO bundle. [2][5][6][14][29][31]
 
 #### Phase 5: Packaging and QA
 
@@ -924,6 +995,8 @@ project live-validation record, not a web URL.
 28. `snowsky-tiny-a-oss` per-feature hardware verification logs (`save-flash.md`, `peq-bands.md`, `eq-switch.md`, `uac-led-mic.md`, `firmware-version.md`, `mic-capture-interface.md`, `hid-topology.md`): <https://github.com/w0palphotos/snowsky-tiny-a-oss/tree/main/docs/verify>
 29. Live validation record, reference TINY A unit, 2026-12-27 (Chrome 159, macOS 27.2.1, TINY A `2972:0147`, Chrome WebHID): [docs/live-validation.md](../live-validation.md) and raw observation log [live-validation-2026-12-27.md](../../research-artifacts/live-validation-2026-12-27.md)
 30. Save-verification pass, 2026-12-27: [native helper](../../tools/tinya_save_verify.py), [pre-test backup of User 1–3](../../backups/tiny-a-user-presets-2026-12-27.json), and [logs](../../backups/logs/) covering the test save, first replug, restore, and second replug.
+31. App-driven Save and UAC validation pass, 2026-12-27: [fresh pre-test backup](../../backups/tiny-a-user-presets-2026-12-27-pre-app-save.json), [expected app-save state](../../backups/tiny-a-app-save-test-state.json), and [logs 08–18](../../backups/logs/) covering the app save, restore, UAC 1.0 switch, return to UAC 2.0, and the app round trip.
+32. Save timing, preset-name, and reload probes, 2026-12-27: [pre-timing backup](../../backups/tiny-a-user-presets-2026-12-27-pre-timing.json), [name-test state](../../backups/tiny-a-name-test-state.json), and [logs 19–31](../../backups/logs/) covering save timing, name writes and restore, applied-RAM reload checks, and final verification.
 
 ### Provenance notes
 

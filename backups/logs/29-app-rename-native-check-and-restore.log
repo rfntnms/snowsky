@@ -1,0 +1,8 @@
+Connected: FIIO SNOWSKY TINY A (path b'DevSrvsID:4295452185')
+firmware 1.3.0 active 161
+User 2 name after app rename: {'text': 'TINY_UI', 'hex': 'a154494e595f554900'}
+app rename persisted: True
+restore ack: {'direction': 'set', 'command': 48, 'seq': 487, 'payload': b'\xa1FUN\x98\x01|\x00\x00', 'raw': b'\xaa\n\x01\xe70\t\xa1FUN\x98\x01|\x00\x00\x00\x88\xee\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00', 'crc_ok': False, 'short_ack': False}
+User 2 name after restore: {'text': 'FUN|', 'hex': 'a146554e98017c0000'}
+exact original restored: True
+leave on 162 {'acknowledged': True, 'confirmed': True, 'active': 162}

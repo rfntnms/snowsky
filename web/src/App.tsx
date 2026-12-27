@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { BandTable } from "./components/BandTable";
 import { Diagnostics } from "./components/Diagnostics";
 import { EqChart } from "./components/EqChart";
@@ -10,9 +18,12 @@ import {
   EXPECTED_FIRMWARE,
   GAIN_MAX,
   GAIN_MIN,
+  PRESET_FILE_VERSION,
+  PRESET_NAME_MAX_LENGTH,
   buildPresetOptions,
   formatGain,
   presetLabel,
+  sanitizePresetNameInput,
 } from "./lib/tinyA";
 
 type ModalState =
@@ -20,6 +31,7 @@ type ModalState =
   | { kind: "refresh" }
   | { kind: "disconnect" }
   | { kind: "save"; targetId: number }
+  | { kind: "rename"; targetId: number; name: string }
   | { kind: "uac"; target: 0 | 1 }
   | null;
 
@@ -67,6 +79,8 @@ export default function App() {
     applyPeq,
     switchPreset,
     savePreset,
+    renamePreset,
+    importPresetFile,
     setVolume,
     setUac,
     clearLogs,
@@ -76,6 +90,9 @@ export default function App() {
   const [modal, setModal] = useState<ModalState>(null);
   const [uacAcknowledged, setUacAcknowledged] = useState(false);
   const [activeBand, setActiveBand] = useState(0);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const presetNameInputId = useId();
+  const presetNameHintId = useId();
 
   useEffect(() => {
     if (connection !== "connected") setModal(null);
@@ -126,6 +143,7 @@ export default function App() {
     if (!snapshot) return;
     downloadJson(`tiny-a-preset-${effectivePresetId ?? snapshot.activePreset}.json`, {
       app: "Tiny Control",
+      schemaVersion: PRESET_FILE_VERSION,
       exportedAt: new Date().toISOString(),
       device: {
         name: deviceInfo?.productName ?? "SNOWSKY TINY A",
@@ -171,6 +189,15 @@ export default function App() {
     setModal({ kind: "save", targetId: editTargetId });
   };
 
+  const requestRename = () => {
+    if (!snapshot || editTargetId === null) return;
+    setModal({
+      kind: "rename",
+      targetId: editTargetId,
+      name: snapshot.presetNames[editTargetId] ?? "",
+    });
+  };
+
   const modalCopy: ActionModalCopy | null = (() => {
     if (!modal) return null;
     if (modal.kind === "switch-preset") {
@@ -214,21 +241,61 @@ export default function App() {
         confirmDisabled: false,
       };
     }
+    if (modal.kind === "rename") {
+      const targetLabel = presetLabel(modal.targetId, snapshot?.presetNames ?? {});
+      const currentName = snapshot?.presetNames[modal.targetId] ?? "";
+      const nextName = sanitizePresetNameInput(modal.name);
+      return {
+        title: `Rename ${targetLabel}?`,
+        description:
+          "The new name is written directly to the dongle. It does not change the EQ.",
+        confirmLabel: "Rename preset",
+        tone: "primary",
+        confirmDisabled:
+          nextName.length === 0 ||
+          nextName === sanitizePresetNameInput(currentName),
+        children: (
+          <div className="field-group">
+            <label htmlFor={presetNameInputId}>Preset name</label>
+            <input
+              id={presetNameInputId}
+              data-modal-autofocus
+              className="text-input"
+              value={modal.name}
+              maxLength={PRESET_NAME_MAX_LENGTH}
+              autoComplete="off"
+              spellCheck={false}
+              aria-describedby={presetNameHintId}
+              onChange={(event) =>
+                setModal({
+                  kind: "rename",
+                  targetId: modal.targetId,
+                  name: event.target.value,
+                })
+              }
+            />
+            <p className="field-hint" id={presetNameHintId}>
+              Letters, digits, and underscores. Up to 8 characters.
+            </p>
+          </div>
+        ),
+      };
+    }
     const targetLabel = modal.target === 0 ? "UAC 1.0" : "UAC 2.0";
     return {
       title: `Switch to ${targetLabel}?`,
       description:
-        "This is an experimental write. The official web client uses command 0x20 for other FiiO models, but TINY A UAC switching is not verified on firmware 1.3.0.",
+        "Switching re-enumerates the dongle. UAC 1.0 appears as USB PID 0x0146 and UAC 2.0 returns to 0x0147. Audio pauses and the app disconnects during the switch.",
       confirmLabel: `Switch to ${targetLabel}`,
       tone: "warning",
       confirmDisabled: !uacAcknowledged,
       children: (
         <>
           <div className="warning-box">
-            <strong>Possible interruption.</strong> The dongle may re-enumerate as a
-            UAC 1.0 device and stop exposing the vendor HID control channel. Audio
-            will pause. If the device disappears, unplug and replug it; if the HID
-            channel is still missing, restore UAC 2.0 from the FiiO Android app.
+            <strong>Verified on firmware 1.3.0.</strong> The HID control channel
+            stays available in both modes. Reconnect after the new PID appears. If
+            the dongle does not come back, replug it; if it still fails, restore
+            UAC 2.0 from the FiiO Android app.
           </div>
           <label className="checkbox-row">
             <input
@@ -237,8 +304,8 @@ export default function App() {
               onChange={(event) => setUacAcknowledged(event.target.checked)}
             />
             <span>
-              I understand that this UAC write is unverified and may require a
-              replug or the FiiO Android app to recover the control channel.
+              I understand that switching UAC re-enumerates the dongle, interrupts
+              audio, and requires reconnecting.
             </span>
           </label>
         </>
@@ -267,6 +334,12 @@ export default function App() {
     if (modal.kind === "save") {
       setModal(null);
       void savePreset();
+      return;
+    }
+    if (modal.kind === "rename") {
+      const { targetId, name } = modal;
+      setModal(null);
+      void renamePreset(targetId, name);
       return;
     }
     if (!uacAcknowledged) return;
@@ -464,8 +537,9 @@ export default function App() {
                       {canEdit ? (
                         <>
                           <strong>Editing {currentPresetLabel}.</strong> Changes go to
-                          RAM first. Run Apply changes, then Save to flash. Replug the
-                          dongle to confirm persistence.
+                          RAM first. Run Apply changes, then Save to flash. Applied
+                          changes survive preset switches. Replug to discard them or
+                          confirm they were saved.
                           {workingCopy
                             ? ` The dongle reports preset ${snapshot.activePreset} as its working context.`
                             : ""}
@@ -558,6 +632,28 @@ export default function App() {
                     <button
                       type="button"
                       className="button small ghost"
+                      onClick={requestRename}
+                      disabled={!canEdit || busy !== null}
+                      title="Rename the selected user preset."
+                    >
+                      Rename preset
+                    </button>
+                    <button
+                      type="button"
+                      className="button small ghost"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={!canEdit || dirty || busy !== null}
+                      title={
+                        dirty
+                          ? "Apply or discard your current edits before importing."
+                          : "Load a Tiny Control JSON export into the draft."
+                      }
+                    >
+                      Import JSON
+                    </button>
+                    <button
+                      type="button"
+                      className="button small ghost"
                       onClick={exportState}
                     >
                       Export JSON
@@ -595,6 +691,17 @@ export default function App() {
                     </button>
                   </div>
                 </div>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="application/json,.json"
+                  hidden
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = "";
+                    if (file) void importPresetFile(file);
+                  }}
+                />
 
                 <BandTable
                   bands={draft.bands}
@@ -639,6 +746,7 @@ export default function App() {
         description={modalCopy?.description}
         confirmLabel={modalCopy?.confirmLabel ?? "Confirm"}
         confirmDisabled={modalCopy?.confirmDisabled ?? false}
+        busy={busy !== null}
         tone={modalCopy?.tone ?? "primary"}
         onConfirm={confirmModal}
         onCancel={cancelModal}

@@ -1,0 +1,61 @@
+=== UAC pre-write 2026-12-27T09:31:43Z ===
+--- USB device/interface facts ---
++-o SNOWSKY TINY A@00100000  <class IOUSBHostDevice, id 0x1000757a9, registered, matched, active, busy 0 (51 ms), retain 35>
+  |   "USBSpeed" = 3
+  |   "idProduct" = 327
+  |   "bcdDevice" = 304
+  |   "bNumConfigurations" = 1
+  |   "USB Product Name" = "SNOWSKY TINY A"
+  |   "UsbDeviceFunction" = 6
+  |   "idVendor" = 10610
+  |   "kUSBProductString" = "SNOWSKY TINY A"
+  | |   "USBSpeed" = 3
+  | |   "idProduct" = 327
+  | |   "bcdDevice" = 304
+  | |   "USB Product Name" = "SNOWSKY TINY A"
+  | |   "idVendor" = 10610
+  |   |   "Product" = "SNOWSKY TINY A"
+  |     |   "Product" = "SNOWSKY TINY A"
+  |       |   "Product" = "SNOWSKY TINY A"
+  | |   "USBSpeed" = 3
+  | |   "idProduct" = 327
+  | |   "bcdDevice" = 304
+  | |   "USB Product Name" = "SNOWSKY TINY A"
+  | |   "idVendor" = 10610
+  | |   "USBSpeed" = 3
+  | |   "idProduct" = 327
+  | |   "bcdDevice" = 304
+  | |   "USB Product Name" = "SNOWSKY TINY A"
+  | |   "idVendor" = 10610
+  |   "bInterfaceProtocol" = 0
+  |   "bAlternateSetting" = 0
+  |   "USB Product Name" = "SNOWSKY TINY A"
+  |   "bInterfaceClass" = 3
+  |   "bInterfaceSubClass" = 0
+  |   "bInterfaceNumber" = 0
+    |   "Product" = "SNOWSKY TINY A"
+    |   "IOMatchedPersonality" = {"IOClass"="AppleUserHIDDevice","CFBundleIdentifier"="com.apple.AppleUserHIDDrivers","IOProviderClass"="IOUSBHostInterface","IOUserServerCDHash"="94c93945779108636a7c5daebf40457d1f372e6b","IOProbeScore"=1,"bInterfaceSubClass"=0,"IOUserServerName"="com.apple.driverkit.AppleUserHIDDrivers","HIDDefaultBehavior"="","kOSBundleDextUniqueIdentifier"=<b796d15d9354eae826f370c78da5a69a0107352f2c064353231d0efec890df26>,"CFBundleIdentifierKernel"="com.apple.iokit.IOHIDFamily","IOUserServerOneProcess"=Yes,"bInterfaceClass"=3,"IOUserClass"="AppleUserUSBHostHIDDevice"}
+    |   "bInterfaceSubClass" = 0
+    |   "bInterfaceClass" = 3
+      |   "Product" = "SNOWSKY TINY A"
+        |   "Product" = "SNOWSKY TINY A"
+  |   "bInterfaceProtocol" = 32
+  |   "bAlternateSetting" = 0
+  |   "USB Product Name" = "SNOWSKY TINY A"
+  |   "bInterfaceClass" = 1
+  |   "bInterfaceSubClass" = 1
+  |   "bInterfaceNumber" = 1
+  |     "bInterfaceClass" = 1
+  |     "bInterfaceSubClass" = 1
+  |   "bInterfaceProtocol" = 32
+  |   "bAlternateSetting" = 0
+  |   "USB Product Name" = "SNOWSKY TINY A"
+  |   "bInterfaceClass" = 1
+  |   "bInterfaceSubClass" = 2
+  |   "bInterfaceNumber" = 2
+--- HID ---
+0x2972   0x147     0x100000   12        1     0x1000757c1 USB       AppleUserHIDEventService             SNOWSKY TINY A                     AppleUserHIDEventDriver 0        
+0x2972   0x147     0x100000   12        1     0x1000757b6 USB       AppleUserHIDDevice         SNOWSKY TINY A                     AppleUserUSBHostHIDDevice 0        
+--- CoreAudio ---
+        SNOWSKY TINY A:
+

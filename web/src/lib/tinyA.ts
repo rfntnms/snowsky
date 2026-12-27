@@ -2,6 +2,7 @@
 
 export const TINY_A_VENDOR_ID = 0x2972;
 export const TINY_A_PRODUCT_ID = 0x0147;
+export const TINY_A_UAC1_PRODUCT_ID = 0x0146;
 export const REPORT_ID = 7;
 export const REPORT_PAYLOAD_LENGTH = 63;
 export const EXPECTED_FIRMWARE = "1.3.0";
@@ -113,10 +114,16 @@ export const FACTORY_PRESETS: readonly { id: number; label: string }[] = [
 
 export const USER_PRESET_IDS = [160, 161, 162] as const;
 export const CLOSE_PRESET_ID = 240;
+export const PRESET_FILE_VERSION = 1;
+export const PRESET_NAME_MAX_LENGTH = 8;
 const USER_PRESET_SET = new Set<number>(USER_PRESET_IDS);
 
 export function isUserPresetId(id: number): boolean {
   return USER_PRESET_SET.has(id);
+}
+
+export function isTinyAProductId(productId: number): boolean {
+  return productId === TINY_A_PRODUCT_ID || productId === TINY_A_UAC1_PRODUCT_ID;
 }
 
 export function presetKind(id: number): "factory" | "user" | "close" | "unknown" {
@@ -140,6 +147,10 @@ export function sanitizePresetNameBytes(bytes: Uint8Array): string {
     .replace(/[\u0000-\u001f\u007f-\u009f]/g, "")
     .replace(/\uFFFD/g, "")
     .trim();
+}
+
+export function sanitizePresetNameInput(name: string): string {
+  return name.replace(/[^A-Za-z0-9_]/g, "").slice(0, PRESET_NAME_MAX_LENGTH);
 }
 
 export function presetLabel(id: number, names: Record<number, string> = {}): string {
@@ -281,6 +292,19 @@ export function encodePresetId(id: number): Uint8Array {
   return Uint8Array.of(id);
 }
 
+export function encodePresetName(presetId: number, name: string): Uint8Array {
+  const clean = sanitizePresetNameInput(name);
+  if (clean.length === 0) {
+    throw new RangeError("Preset name needs at least one letter, digit, or underscore");
+  }
+  const idBytes = encodePresetId(presetId);
+  const nameBytes = new TextEncoder().encode(clean);
+  const payload = new Uint8Array(idBytes.length + nameBytes.length);
+  payload.set(idBytes);
+  payload.set(nameBytes, idBytes.length);
+  return payload;
+}
+
 export function decodePresetId(payload: Uint8Array): number {
   if (payload.length === 0) throw new Error("Preset reply has no payload");
   if (payload.length === 1) return payload[0];
@@ -330,6 +354,67 @@ export function formatFrequency(value: number): string {
 
 export function formatQ(value: number): string {
   return value.toFixed(2).replace(/0+$/, "").replace(/\.$/, ".0");
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function parsePresetFile(text: string, bandCount: number): EqDraft {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    throw new Error("The selected file is not valid JSON.");
+  }
+  if (!isRecord(raw)) {
+    throw new Error("The selected file does not contain a preset.");
+  }
+  if (raw.app !== "Tiny Control") {
+    throw new Error("Choose a JSON file exported by Tiny Control.");
+  }
+  if (
+    raw.schemaVersion !== undefined &&
+    raw.schemaVersion !== PRESET_FILE_VERSION
+  ) {
+    throw new Error(`Unsupported preset file version: ${String(raw.schemaVersion)}.`);
+  }
+  if (
+    typeof raw.globalGain !== "number" ||
+    !Number.isFinite(raw.globalGain) ||
+    raw.globalGain < GAIN_MIN ||
+    raw.globalGain > GAIN_MAX
+  ) {
+    throw new Error("The imported global gain must be between -12 and +12 dB.");
+  }
+  if (!Array.isArray(raw.bands) || raw.bands.length !== bandCount) {
+    throw new Error(`The imported file must contain exactly ${bandCount} bands.`);
+  }
+  const bands = raw.bands.map((item, index) => {
+    if (!isRecord(item)) {
+      throw new Error(`Band ${index + 1} is not an object.`);
+    }
+    if (
+      typeof item.position !== "number" ||
+      !Number.isInteger(item.position) ||
+      item.position !== index
+    ) {
+      throw new Error(`Band ${index + 1} must have position ${index}.`);
+    }
+    try {
+      return normalizeBand({
+        position: item.position,
+        gain: item.gain as number,
+        frequency: item.frequency as number,
+        qValue: item.qValue as number,
+        filterType: item.filterType as FilterType,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(`Band ${index + 1}: ${message}.`);
+    }
+  });
+  return { bands, globalGain: Math.round(raw.globalGain * 10) / 10 };
 }
 
 export function filterLabel(value: FilterType): string {

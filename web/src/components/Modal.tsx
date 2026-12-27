@@ -36,17 +36,30 @@ export function Modal({
   const titleId = useId();
   const descriptionId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const restoreFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (open && !dialog.open) {
+      restoreFocusRef.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
       dialog.showModal();
-      dialog.querySelector<HTMLElement>("[data-modal-cancel]")?.focus();
+      (
+        dialog.querySelector<HTMLElement>("[data-modal-autofocus]") ??
+        dialog.querySelector<HTMLElement>("[data-modal-cancel]")
+      )?.focus();
     } else if (!open && dialog.open) {
       dialog.close();
     }
-  }, [open]);
+    if (!open && !busy && restoreFocusRef.current) {
+      const target = restoreFocusRef.current;
+      restoreFocusRef.current = null;
+      if (target.isConnected) target.focus();
+    }
+  }, [busy, open]);
 
   const trapTab = (event: ReactKeyboardEvent<HTMLDialogElement>) => {
     if (event.key !== "Tab") return;

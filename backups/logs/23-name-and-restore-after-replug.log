@@ -1,0 +1,9 @@
+Connected: FIIO SNOWSKY TINY A (path b'DevSrvsID:4295452185')
+firmware 1.3.0 active at verification start 162
+User 2 name after replug: {'text': 'TEST_123', 'hex': 'a1544553545f313233'}
+User 2 name persisted: True
+User 1 state (bands/global gain) matches backup: True
+User 2 state (bands/global gain) matches backup: True
+User 3 state (bands/global gain) matches backup: True
+leave 162 {'acknowledged': True, 'confirmed': True, 'active': 162}
+VERIFICATION: PASSED

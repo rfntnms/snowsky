@@ -89,6 +89,12 @@ describe("reply parser", () => {
     expect(reply?.framing).toBe("short-ack");
   });
 
+  it("recognizes a padded save acknowledgement", () => {
+    const reply = parseReply(view([0x00, 0xee, 0x01, 0x46, ...Array(59).fill(0)]));
+    expect(reply?.direction).toBe("ack");
+    expect(reply?.framing).toBe("short-ack");
+  });
+
   it("rejects unrelated reports", () => {
     expect(parseReply(view([0x03, 0x00]))).toBeNull();
     expect(parseReply(view([0xbb, 0x0b, 0x00, 0x00, 0x18, 0x05, 0x01]))).toBeNull();

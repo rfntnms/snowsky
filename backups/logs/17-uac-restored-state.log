@@ -1,0 +1,26 @@
+=== UAC restored 2026-12-27T09:33:02Z ===
++-o SNOWSKY TINY A@00100000  <class IOUSBHostDevice, id 0x100075a94, registered, matched, active, busy 0 (60 ms), retain 35>
+  |   "USBSpeed" = 3
+  |   "idProduct" = 327
+  |   "USB Product Name" = "SNOWSKY TINY A"
+  |   "kUSBProductString" = "SNOWSKY TINY A"
+  | |   "USBSpeed" = 3
+  | |   "idProduct" = 327
+  | |   "USB Product Name" = "SNOWSKY TINY A"
+  |   |   "Product" = "SNOWSKY TINY A"
+  |     |   "Product" = "SNOWSKY TINY A"
+  |       |   "Product" = "SNOWSKY TINY A"
+  | |   "USBSpeed" = 3
+--- HID ---
+0x2972   0x147     0x100000   12        1     0x100075aad USB       AppleUserHIDEventService             SNOWSKY TINY A                     AppleUserHIDEventDriver 0        
+0x2972   0x147     0x100000   12        1     0x100075a9e USB       AppleUserHIDDevice         SNOWSKY TINY A                     AppleUserUSBHostHIDDevice 0        
+--- UAC status via HID ---
+Connected: FIIO SNOWSKY TINY A (path b'DevSrvsID:4295449246')
+firmware 1.3.0 uac 1 volume 60
+--- preset verification ---
+Connected: FIIO SNOWSKY TINY A (path b'DevSrvsID:4295449246')
+After restore replug: active preset=60, firmware=1.3.0
+Preset 160 switch={'acknowledged': True, 'confirmed': True, 'active': 160} matches backup: True
+Preset 161 switch={'acknowledged': True, 'confirmed': True, 'active': 161} matches backup: True
+Preset 162 switch={'acknowledged': True, 'confirmed': True, 'active': 162} matches backup: True
+RESTORE VERIFICATION: PASSED

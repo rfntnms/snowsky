@@ -1,0 +1,6 @@
+restore payload a146554e98017c0000
+Connected: FIIO SNOWSKY TINY A (path b'DevSrvsID:4295452185')
+restore ack {'direction': 'set', 'command': 48, 'seq': 153, 'payload': b'\xa1FUN\x98\x01|\x00\x00', 'raw': b'\xaa\n\x00\x990\t\xa1FUN\x98\x01|\x00\x00\x00\x85\xee\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00', 'crc_ok': False, 'short_ack': False}
+User 2 name after restore: {'text': 'FUN|', 'hex': 'a146554e98017c0000'}
+exact original restored: True
+leave on 162 {'acknowledged': True, 'confirmed': True, 'active': 162}

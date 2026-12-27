@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   GAIN_MAX,
   GAIN_MIN,
+  PRESET_FILE_VERSION,
   Q_MAX,
   Q_MIN,
   bandsEquivalent,
@@ -12,10 +13,14 @@ import {
   decodePresetName,
   encodeBand,
   encodeGain,
+  encodePresetName,
   firmwareLabel,
+  isTinyAProductId,
+  parsePresetFile,
   presetKind,
   presetLabel,
   sanitizePresetNameBytes,
+  sanitizePresetNameInput,
   type EqBand,
 } from "./tinyA";
 
@@ -83,6 +88,14 @@ describe("firmware labels", () => {
   });
 });
 
+describe("USB product IDs", () => {
+  it("accepts UAC2 and UAC1 identities", () => {
+    expect(isTinyAProductId(0x0147)).toBe(true);
+    expect(isTinyAProductId(0x0146)).toBe(true);
+    expect(isTinyAProductId(0x0148)).toBe(false);
+  });
+});
+
 describe("preset metadata", () => {
   it("classifies current-firmware preset IDs", () => {
     expect(presetKind(0)).toBe("factory");
@@ -106,5 +119,75 @@ describe("preset metadata", () => {
     expect(sanitizePresetNameBytes(first)).toBe("TINC2,");
     expect(sanitizePresetNameBytes(second)).toBe("FUN|");
     expect(decodePresetName(160, Uint8Array.of(0xa0, ...first))).toBe("TINC2,");
+  });
+});
+
+describe("preset names", () => {
+  it("encodes the verified ID plus ASCII name payload", () => {
+    expect(Array.from(encodePresetName(161, "TEST_123"))).toEqual([
+      0xa1, 0x54, 0x45, 0x53, 0x54, 0x5f, 0x31, 0x32, 0x33,
+    ]);
+  });
+
+  it("keeps only word characters and eight characters", () => {
+    expect(sanitizePresetNameInput("My preset!")).toBe("Mypreset");
+    expect(sanitizePresetNameInput("ABCDEFGHIJ")).toBe("ABCDEFGH");
+    expect(() => encodePresetName(161, "---")).toThrow();
+  });
+});
+
+describe("preset JSON import", () => {
+  const bands: EqBand[] = [
+    { position: 0, gain: 3.7, frequency: 15000, qValue: 3.81, filterType: 0 },
+    { position: 1, gain: -2.4, frequency: 98, qValue: 0.49, filterType: 0 },
+  ];
+  const valid = {
+    app: "Tiny Control",
+    schemaVersion: PRESET_FILE_VERSION,
+    globalGain: 7,
+    bands,
+  };
+
+  it("accepts a Tiny Control export", () => {
+    expect(parsePresetFile(JSON.stringify(valid), 2)).toEqual({
+      bands,
+      globalGain: 7,
+    });
+  });
+
+  it("rejects malformed and foreign files", () => {
+    expect(() => parsePresetFile("{", 2)).toThrow("not valid JSON");
+    expect(() =>
+      parsePresetFile(JSON.stringify({ ...valid, app: "Other" }), 2),
+    ).toThrow("Tiny Control");
+    expect(() =>
+      parsePresetFile(JSON.stringify({ ...valid, schemaVersion: 2 }), 2),
+    ).toThrow("Unsupported preset file version");
+  });
+
+  it("rejects a file with the wrong band count or positions", () => {
+    expect(() => parsePresetFile(JSON.stringify(valid), 10)).toThrow(
+      "exactly 10 bands",
+    );
+    const badPosition = {
+      ...valid,
+      bands: [bands[0], { ...bands[1], position: 0 }],
+    };
+    expect(() => parsePresetFile(JSON.stringify(badPosition), 2)).toThrow(
+      "position 1",
+    );
+  });
+
+  it("rejects out-of-range values", () => {
+    expect(() =>
+      parsePresetFile(JSON.stringify({ ...valid, globalGain: 13 }), 2),
+    ).toThrow("global gain");
+    const badGain = {
+      ...valid,
+      bands: [{ ...bands[0], gain: 13 }, bands[1]],
+    };
+    expect(() => parsePresetFile(JSON.stringify(badGain), 2)).toThrow(
+      "Band 1",
+    );
   });
 });

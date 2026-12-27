@@ -1,0 +1,12 @@
+Connected: FIIO SNOWSKY TINY A (path b'DevSrvsID:4295452185')
+firmware 1.3.0 active 162
+select 160 {'acknowledged': True, 'confirmed': True, 'active': 160}
+saved baseline band 1: {'position': 0, 'gain': 3.7, 'frequency': 15000, 'qValue': 3.81, 'filterType': 0}
+RAM-only band 1 after write: {'position': 0, 'gain': 3.9, 'frequency': 15000, 'qValue': 3.82, 'filterType': 0}
+same-preset switch 160: {'acknowledged': True, 'confirmed': True, 'active': 160}
+band 1 after same-preset switch: {'position': 0, 'gain': 3.9, 'frequency': 15000, 'qValue': 3.82, 'filterType': 0}
+switch away to 161: {'acknowledged': True, 'confirmed': True, 'active': 161}
+switch back to 160: {'acknowledged': True, 'confirmed': True, 'active': 160}
+band 1 after away/back: {'position': 0, 'gain': 3.9, 'frequency': 15000, 'qValue': 3.82, 'filterType': 0}
+same-preset reload returned saved baseline: False
+leave 162 {'acknowledged': True, 'confirmed': True, 'active': 162}

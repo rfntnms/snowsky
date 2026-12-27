@@ -32,8 +32,15 @@ Validated on the reference unit:
 - Global gain write and readback: `-2.0` to `-1.0` and back to `-2.0 dB`.
 - Hardware volume write and readback: `60` to `59` and back to `60`.
 - Flash save (`0x19`) to a verified user slot survived a physical replug. The original state was restored from backup and all three user slots matched after a second replug.
-- UAC status read. The UAC write is behind an explicit confirmation gate and was not exercised.
+- App-driven Save click-through: **Save to flash** for User 1 committed a band change that survived a physical replug. User 1 was restored from the fresh pre-test backup, and all three user slots matched after another replug. The fresh backup preserves the current User 3 global gain of `−3.0 dB`.
+- UAC status read and UAC 1.0/2.0 switching. UAC 1.0 re-enumerates the dongle as PID `0x0146`; UAC 2.0 returns it to `0x0147`. HID control remained available in both modes, and the app accepts both PIDs after a reconnect. Presets and volume were unchanged.
+- Save timing: the short save acknowledgement arrived after `0.048 s`, and no unsolicited HID report appeared during a 25-second listen. Exact flash commit time is not observable without removing power.
+- Preset naming: `0x30` accepts the preset ID followed by up to eight ASCII word characters. Readback matched, and a temporary name survived a physical replug. The app now renames user presets with readback.
+- JSON import and export: schema version `1` uses the exported `globalGain` and ten `bands` entries. Import validates the file and replaces only the draft; it does not write the dongle.
+- Chrome keyboard audit: tab order, modal focus trapping, Escape handling, focus restoration after async actions, and 200% zoom reflow were checked. Key text and control contrast pairs pass AA.
 - The device's working-copy context, reported as preset `10` after edits, is handled separately from the selected user-preset edit target.
+
+Known device limit: applied RAM edits survive user and factory preset switches and `0x1B`. Only a replug reloads the saved preset in the reference run. The app does not offer a Revert to saved button; Reload discards draft edits and reads the current RAM state. Replug the dongle to discard applied changes that were not saved.
 
 The reference environment was macOS 27.2.1 (arm64) with Chrome 159. See the [validation record](live-validation.md) for the complete observations.
 
@@ -41,8 +48,8 @@ Not yet verified:
 
 - Edge, Chrome on Linux or Windows, and HID permission persistence across browser restarts.
 - TINY B and TINY A firmware versions other than `1.3.0`.
-- UAC write, balance write, microphone switch write, LED write, and preset name writes.
-- Exact save commit timing and delayed notifications on firmware `1.3.0`.
+- Balance write, microphone switch write, and LED write.
+- Exact flash commit time on firmware `1.3.0`; no delayed save notification appeared within the 25-second listen.
 
 ## 3. Architecture
 
@@ -122,20 +129,20 @@ These requirements guide changes to the protocol and controller modules. The det
 - [x] Keep the selected user preset as the edit target when the dongle reports working-copy preset `10`.
 - [x] Validate client-side audio ranges and keep factory presets read-only.
 
-### Phase 3: Persistent presets (save verified; naming and import/export open)
+### Phase 3: Persistent presets (save, naming, and JSON import/export complete)
 
 - [x] Save to user slots with the verified IDs.
 - [x] Readback after save, physical replug test, backup restore, and final verification of all three slots.
 - [x] Save button gated on Apply-first and a confirmation dialog.
-- [ ] Tolerate delayed save notifications if firmware emits them.
-- [ ] Import and export preset files in a documented JSON format. FiiO PEQ XML is optional.
-- [ ] Custom preset naming after the name encoding and write path are verified on hardware.
+- [x] Tolerate short save acknowledgements. No unsolicited save notification appeared during a 25-second listen on `1.3.0`; longer or firmware-specific notifications still need testing.
+- [x] Import and export preset files in a documented JSON format. FiiO PEQ XML is optional.
+- [x] Custom preset naming after the name encoding and write path are verified on hardware.
 
-### Phase 4: Optional hardware controls (volume and UAC read complete)
+### Phase 4: Optional hardware controls (volume and UAC complete)
 
 - [x] Volume (0 to 60) read and write with readback.
-- [x] UAC status read. The write is gated as experimental.
-- [ ] Balance, microphone, LED, UAC write, and factory reset. Each needs a capture, readback, audible or visible check, and recovery path.
+- [x] UAC status read and UAC 1.0/2.0 switching with readback. The app accepts PID `0x0147` (UAC 2.0) and PID `0x0146` (UAC 1.0) after re-enumeration.
+- [ ] Balance, microphone, LED, and factory reset. Each needs a capture, readback, audible or visible check, and recovery path.
 - [ ] Firmware update only as a separate tool with recovery support.
 
 ### Phase 5: Packaging and release (open)
@@ -149,15 +156,9 @@ These requirements guide changes to the protocol and controller modules. The det
 
 | Area | Task | Done when | Hardware needed |
 | --- | --- | --- | --- |
-| Hardware validation | Test TINY B (PID `0x0148`) and firmware `1.4.0`. Record which commands work and the user-slot IDs. | A validation record entry with OS, browser, firmware, commands, and results. | Yes |
-| Hardware validation | Test other TINY A firmware versions, especially the user-slot mapping (`7` to `9` versus `160` to `162`). | Backup, controlled save, replug, restore, and a written result. | Yes |
+| Hardware validation | Use the [hardware validation matrix](hardware-validation-matrix.md) to test TINY B (expected PID `0x0148`) and firmware `1.4.0`. Record which commands work and the user-slot IDs. | A validation record entry with OS, browser, firmware, commands, and results. | Yes |
+| Hardware validation | Use the [hardware validation matrix](hardware-validation-matrix.md) to test other TINY A firmware versions, especially the user-slot mapping (`7` to `9` versus `160` to `162`). | Backup, controlled save, replug, restore, and a written result. | Yes |
 | Browser QA | Test Edge, Chrome on Linux and Windows, and HID permission persistence across a browser restart. | Results added to the validation record; any bug filed with steps. | Yes |
-| Protocol | Determine the preset name encoding for `0x30` and a safe sanitization rule. | Captured frames, documented encoding, readback tests, and no write path enabled until verified. | Yes |
-| Protocol | Characterize save timing and delayed notifications on firmware `1.3.0`. | Timed observations and controller behavior that handles them. | Yes |
-| Device feature | Add a "revert to saved preset" action for unsaved working-copy edits. | A UI action, controller support, tests, and a hardware check. | Yes |
-| Device feature | Validate a UAC write with a documented recovery plan. | Recovery steps, explicit confirmation, and a validation record. This is advanced work. | Yes |
-| Import and export | Add preset import and export in a documented JSON format. | Schema, validation, round-trip tests, and user guide updates. | No for parser tests |
-| UI and accessibility | Audit keyboard use, focus states, mobile layout, contrast, and error states. | Issues fixed and checked in Chrome and Edge. | No |
 | Testing | Add recorded frame fixtures and tests for parser edge cases. | Fixtures committed with tests that pass. | No |
 | Documentation | Improve troubleshooting and platform notes from user reports. | Updates in `docs/usage.md` and `docs/live-validation.md`. | No |
 | Packaging | Document static hosting and the release build. | Verified build steps and a hosting note in the docs. | No |

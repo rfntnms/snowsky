@@ -1,0 +1,10 @@
+Connected: FIIO SNOWSKY TINY A (path b'DevSrvsID:4295450164')
+firmware 1.3.0 active before 160
+original name {'text': 'FUN|', 'hex': 'a146554e98017c0000'}
+TX name payload a1544553545f313233
+name ack after 0.046s: {'direction': 'set', 'command': 48, 'seq': 393, 'payload': b'\xa1TEST_123', 'raw': b'\xaa\n\x01\x890\t\xa1TEST_123\x00\x1e\xee\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00', 'crc_ok': False, 'short_ack': False}
+name after immediate read: {'text': 'TEST_123', 'hex': 'a1544553545f313233'}
+switch to 162 {'acknowledged': True, 'confirmed': True, 'active': 162}
+switch back to 161 {'acknowledged': True, 'confirmed': True, 'active': 161}
+name after switch away/back: {'text': 'TEST_123', 'hex': 'a1544553545f313233'}
+active after probe: 161

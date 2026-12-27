@@ -95,3 +95,47 @@ its semantic meaning and the unexpectedly long settle time remain unresolved.
   After compensation the readback matched the backup.
 - After a second physical replug, User 1, User 2, and User 3 all matched the
   original backup. The device was left on User 3 (`162`).
+
+## Follow-up app Save and UAC round trip (same unit)
+
+- A fresh backup was taken because the current state had User 3 global gain
+  `−3.0 dB`, not the earlier `−2.0 dB`:
+  `backups/tiny-a-user-presets-2026-12-27-pre-app-save.json`.
+- In the production app, User 1 band 1 gain was changed `+3.7 → +4.7 dB` with
+  the slider, applied, then saved with the app's **Save to flash** button and
+  confirmation. The app showed `Save acknowledged for User 1 · TINC2,.`.
+- After a physical replug, User 1 still read `+4.7 dB`. User 1 was restored
+  from the fresh backup; after another physical replug all three user presets
+  matched the fresh backup, including User 3 at `−3.0 dB`.
+- UAC 2.0 → 1.0: `SET 0x20 [0]` caused an immediate read error and USB
+  re-enumeration to full-speed PID `0x0146`. UAC status read `0`, and the HID
+  interface remained available. Firmware, volume, preset, and band reads
+  worked over PID `0x0146`.
+- UAC 1.0 → 2.0: `SET 0x20 [1]` over PID `0x0146` re-enumerated the dongle to
+  high-speed PID `0x0147`; UAC status read `1`.
+- The app was updated to accept both PIDs. The app-level round trip in Chrome
+  disconnected during each switch, reconnected to PID `0x0146` (UAC 1.0), and
+  then reconnected to PID `0x0147` (UAC 2.0).
+- Final native check: firmware `1.3.0`, UAC byte `1`, volume `60`, active
+  preset `162`, and all three user presets matching the fresh backup. Logs are
+  `backups/logs/08...18`.
+
+## Follow-up save timing, preset naming, and reload probes
+
+- Took a fresh pre-timing backup. It was identical to the pre-app-save backup,
+  including User 3 global gain `−3.0 dB`.
+- User 1 band 1 was changed `+3.7 → +3.8 dB` in RAM. `SET 0x19` with `a0`
+  returned a short ACK after `0.048 s`. No unsolicited report appeared during
+  the next 25 seconds. User 1 was restored from backup.
+- User 2 name write payload `a1` + `TEST_123` read back exactly and survived a
+  physical replug without a `0x19` save. The original raw name
+  `a146554e98017c0000` was restored exactly. The app rename flow changed
+  User 2 to `TINY_UI`; native readback confirmed it, then the original bytes
+  were restored again.
+- Applied RAM changes to User 1 band 1 (`+3.9 dB`) survived setting the same
+  preset, switching to User 2 and back, switching to factory `0` and back, and
+  `SET 0x1B`. `0x1B` returned a short ACK but did not reset the working copy.
+  A physical replug was the only tested way to reload the saved preset.
+- Final replug check: all three user presets and raw names matched the
+  pre-timing backup; firmware `1.3.0`, UAC `2.0`, volume `60`, active preset
+  `162`. Logs are `backups/logs/19...31`.

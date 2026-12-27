@@ -11,7 +11,7 @@ export function UacControl({ value, busy, onRequestSwitch }: UacControlProps) {
         <h2 className="output-title" id="uac-title">
           UAC mode
         </h2>
-        <span className="output-state">Write unverified</span>
+        <span className="output-state">Write verified</span>
       </div>
       <p className="output-copy">
         UAC 2.0 is the normal desktop mode. UAC 1.0 is for consoles and older hosts.
@@ -46,12 +46,12 @@ export function UacControl({ value, busy, onRequestSwitch }: UacControlProps) {
         <p className="inline-warning">The UAC status query did not return a value.</p>
       ) : null}
       <div className="warning-box">
-        <strong>Read verified, write unverified.</strong> Switching sends command{" "}
-        <code>0x20</code>, which the official web client uses for other FiiO models.
-        On firmware 1.3.0 it may re-enumerate the dongle and remove the HID control
-        channel. Keep the cable handy: if the device disappears, replug it and
-        reconnect; if HID stays unavailable, use the FiiO Android app to restore
-        UAC 2.0.
+        <strong>Switching is verified on firmware 1.3.0.</strong> UAC 1.0
+        re-enumerates the dongle as USB PID <code>0x0146</code>; UAC 2.0 returns
+        it to <code>0x0147</code>. Audio pauses and the app disconnects during the
+        switch. Reconnect after the new mode appears. If the dongle does not come
+        back, replug it; if it still fails, restore UAC 2.0 from the FiiO Android
+        app.
       </div>
     </section>
   );

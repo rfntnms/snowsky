@@ -139,21 +139,91 @@ Restore verification passed. The helper then selected User 3 again, leaving the 
 
 The app's Q comparison tolerance was raised to `0.031` to accept this hardware rounding, and a regression test was added.
 
+## App-driven Save click-through
+
+The v0.1 UI was tested from the production preview at `http://127.0.0.1:4173/` in Chrome after the UI rework. A fresh backup was taken first because the current device state differed from the earlier baseline (User 3 global gain was `−3.0 dB`): [`backups/tiny-a-user-presets-2026-12-27-pre-app-save.json`](../backups/tiny-a-user-presets-2026-12-27-pre-app-save.json) and [`backups/logs/08-app-save-pre-backup.log`](../backups/logs/08-app-save-pre-backup.log).
+
+- Selected User 1 (`TINC2,`) and changed band 1 gain from `+3.7 dB` to `+4.7 dB` with the app slider.
+- Clicked **Apply changes**, then **Save to flash**, and confirmed the dialog. The app reported "Save acknowledged for User 1 · TINC2,."
+- After a physical replug, [`verify-test`](../backups/logs/09-app-save-verify-after-replug.log) reported the expected test state: User 1 band 1 at `+4.7 dB`, while the untouched presets remained on their earlier values.
+- User 1 was restored with [`tools/tinya_save_verify.py`](../tools/tinya_save_verify.py) from the fresh backup ([log](../backups/logs/10-app-save-restore.log)), then the dongle was replugged. All three slots matched the fresh backup, including User 3 at `−3.0 dB` ([log](../backups/logs/11-app-save-restore-verify-after-replug.log)). The device was returned to User 3.
+
+The expected post-replug state is stored in [`backups/tiny-a-app-save-test-state.json`](../backups/tiny-a-app-save-test-state.json).
+
+## UAC switching verification
+
+Native HID testing and the app round trip both covered UAC 2.0, UAC 1.0, and the return to UAC 2.0 on firmware `1.3.0`.
+
+- Pre-write state: UAC 2.0, USB PID `0x0147`, high speed, with HID and UAC2 audio interfaces ([log](../backups/logs/12-uac-before.txt)).
+- `SET 0x20 [0]` caused an immediate read error and USB re-enumeration. The device returned as USB full-speed PID `0x0146`, UAC status read `0` (UAC 1.0), and the vendor HID control interface remained available ([write log](../backups/logs/13-uac-write-uac1.log), [device state](../backups/logs/14-uac-after-write-device-state.txt)).
+- Firmware, volume, active preset, and band data remained readable over HID PID `0x0146` ([log](../backups/logs/15-uac1-hid-check.log)).
+- `SET 0x20 [1]` over PID `0x0146` caused the same re-enumeration back to PID `0x0147`, UAC status `1` (UAC 2.0), and USB high speed ([write log](../backups/logs/16-uac-restore-uac2.log), [restored state](../backups/logs/17-uac-restored-state.log)).
+- The app was updated to accept both PIDs. In Chrome, switching to UAC 1.0 disconnected the app; the reconnect chooser listed PID `0x0146`, and the app reconnected showing UAC 1.0 as the current mode. Switching back disconnected again, and the app reconnected to PID `0x0147` showing UAC 2.0.
+- After the app round trip, the final native check reported firmware `1.3.0`, UAC byte `1`, volume `60`, active preset `162`, and all three user presets matching the fresh backup ([log](../backups/logs/18-final-state-after-uac-roundtrip.log)).
+
+Chrome's `chrome://device-log/` showed the UAC 1.0 re-enumeration as vendor `10610` (`0x2972`), product `326` (`0x0146`), name `SNOWSKY TINY A`, with the same HID report descriptor. The app previously matched only PID `0x0147`; it now accepts `0x0146` and `0x0147`.
+
+## Save timing and notification check
+
+A fresh backup was taken before this pass. Its presets were identical to the pre-app-save backup, so the current User 3 global gain remained `−3.0 dB`.
+
+- User 1 band 1 gain was changed from `+3.7` to `+3.8 dB` in RAM. The short save acknowledgement for `0x19` payload `a0` arrived `0.048 s` after the command was sent.
+- No unsolicited HID report appeared during the following 25-second listen. The earlier save passes also saw none during 12-second listens.
+- The working-copy band read `+3.8 dB` after the listen, and switching away and back also showed `+3.8 dB`. A later test showed that preset switching does not reload flash, so this readback does not by itself establish when the flash write completed.
+- User 1 was restored from the backup and saved. After a later physical replug, all three user presets matched the backup again.
+
+Exact flash commit time is not observable over HID without removing power. On this firmware, the app sees the short acknowledgement immediately and no delayed notification, so it keeps its conservative "wait a few seconds, then replug" guidance.
+
+## Preset-name encoding and rename
+
+The official web bundle encodes `0x30` as the preset ID followed by UTF-8 bytes. For TINY A it limits input to eight characters and strips characters outside ASCII word characters before sending. The stored names on this unit include bytes that are not valid UTF-8, so the app keeps its tolerant display decoder.
+
+- Live write: payload `a1` plus `TEST_123` was accepted for User 2. The reply echoed the name, the immediate readback was `TEST_123`, and the name survived a physical replug without a `0x19` save.
+- The original raw name for User 2 was `a146554e98017c0000`. Writing those exact bytes restored the displayed name `FUN|` and the raw hex matched the backup.
+- App-level rename changed User 2 from `FUN|` to `TINY_UI`, showed `Preset name set to TINY_UI.`, and the native helper read `TINY_UI` after Chrome was closed. The original raw bytes were then restored.
+- The app now accepts ASCII letters, digits, and underscores up to eight characters, sends the verified payload, and requires the readback to match before reporting success. The rename modal prefills the current name but does not allow a no-op that would silently strip stored punctuation.
+
+## Applied RAM changes and reload behavior
+
+This probe checked whether a preset switch or reset command could reload the saved preset. It cannot on firmware `1.3.0`.
+
+- With User 1 loaded at band 1 `+3.7 dB`, a RAM-only write changed it to `+3.9 dB`.
+- Setting the same preset again, switching to User 2 and back, and switching to factory preset `0` and back all left band 1 at `+3.9 dB`.
+- `SET 0x1B` returned a short acknowledgement but did not change the working copy in this probe.
+- In these tests, a physical replug was the only way that reloaded the saved preset. No Revert to saved button is provided; the user guide documents the replug requirement.
+
+The app's **Reload** control still discards draft edits and reads the current RAM state. Applied changes that were not saved survive that reload and any preset switch until a replug. User 1 was restored from the backup after this probe.
+
+## Chrome accessibility audit
+
+The production build was checked in Chrome on the reference machine:
+
+- Tab order reached the user-preset actions, band controls, and action buttons. Disabled controls were skipped.
+- The rename input received focus when its modal opened. Tab stayed inside the dialog, Escape closed it, and focus returned to the trigger button.
+- After an asynchronous reload closed its modal, focus returned to the Reload button after the operation finished.
+- The 200% zoom layout reflowed the action buttons into two columns without losing their labels.
+- Text and control pairs checked with the WCAG contrast formula: body text `16.26:1`, secondary text `9.36:1`, muted text `6.04:1`, focus accent `5.55:1`, field borders `3.85:1`, and white text on the accent `5.95:1`.
+- The JSON file chooser accepted a schema version 1 export. The app loaded ten imported bands and global gain `5.0` into the draft, showed the pending-changes state, and disabled Import while the draft was dirty. A separate draft edit was discarded through Reload's confirmation. No device write was sent by the import.
+
+This was an accessibility-tree and code check, not a screenshot review. Edge, a physical phone viewport, and screen-reader output were not tested.
+
 ## Final state after validation
 
-- All three user presets match the pre-test backup.
+- All three user presets and raw name bytes match the fresh pre-timing backup ([`backups/tiny-a-user-presets-2026-12-27-pre-timing.json`](../backups/tiny-a-user-presets-2026-12-27-pre-timing.json)), including User 3 global gain `−3.0 dB`. The backup was identical to the earlier pre-app-save backup.
 - Active preset: User 3 (`162`).
 - Hardware volume: 60 / 60.
-- UAC mode: 2.0.
+- UAC mode: 2.0 (PID `0x0147`, USB high speed).
 - Flash save `0x19` with the user-slot ID is verified and enabled in the app for recognized user presets, after Apply.
-- The UAC write was not sent.
+- The app-driven Save click-through and the UAC 1.0/2.0 app round trip passed.
+- Preset rename and JSON import were verified in the app. No Revert to saved button was added because the dongle has no WebHID reload command.
+- Firmware: `1.3.0`.
 
 ## What is still unverified
 
-- Write semantics for UAC, balance, names, and LED.
-- Exact save commit timing and whether a delayed broadcast occurs on firmware `1.3.0` (none was observed during the 12-second listen).
-- Whether a UAC1 re-enumeration removes the HID channel.
+- Write semantics for balance, microphone, and LED.
+- Exact flash commit timing on firmware `1.3.0`; no delayed save notification was observed within 25 seconds.
 - Firmware update and factory reset (deliberately not exercised).
+- UAC switching on TINY A firmware versions other than `1.3.0`.
 - Behavior on TINY B, other TINY A firmware versions, Edge, Linux, Windows, and browser-restart permission persistence.
 
 ## Reproducing these checks

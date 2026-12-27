@@ -4,8 +4,10 @@ import {
   bandsEquivalent,
   formatGain,
   isUserPresetId,
+  parsePresetFile,
   presetLabel,
   presetKind,
+  sanitizePresetNameInput,
   type EqBand,
   type EqDraft,
   type TinyADeviceInfo,
@@ -334,7 +336,7 @@ export function useTinyDevice() {
         setNotice(`Device reports ${value === 0 ? "UAC 1.0" : "UAC 2.0"} now.`);
       } else {
         setNotice(
-          "The UAC switch was sent, but it was not confirmed by readback. This command is unverified on firmware 1.3.0. If the dongle disappears, replug it and reconnect.",
+          "The UAC switch was sent. If the dongle re-enumerated, reconnect to the new USB PID (UAC 1.0: 0x0146, UAC 2.0: 0x0147).",
         );
       }
     } catch (uacError) {
@@ -373,6 +375,74 @@ export function useTinyDevice() {
     }
   }, [dirty, editTargetId, snapshot]);
 
+  const renamePreset = useCallback(async (presetId: number, rawName: string) => {
+    const controller = controllerRef.current;
+    if (!controller || !controller.isConnected) return;
+    if (!isUserPresetId(presetId)) {
+      setError("Only User 1, User 2, and User 3 can be renamed.");
+      return;
+    }
+    const name = sanitizePresetNameInput(rawName);
+    if (!name) {
+      setError("Preset name needs at least one letter, digit, or underscore.");
+      return;
+    }
+    setBusy("Renaming preset…");
+    setError(null);
+    setNotice(null);
+    try {
+      await controller.setPresetName(presetId, name);
+      const readBack = await controller.getPresetName(presetId);
+      if (readBack !== name) {
+        setError(`Name readback was "${readBack}". The device did not store ${name}.`);
+        return;
+      }
+      setSnapshot((previous) =>
+        previous
+          ? {
+              ...previous,
+              presetNames: { ...previous.presetNames, [presetId]: readBack },
+            }
+          : previous,
+      );
+      setNotice(`Preset name set to ${readBack}.`);
+    } catch (renameError) {
+      if (controller.isConnected) setError(errorMessage(renameError));
+    } finally {
+      setBusy(null);
+    }
+  }, []);
+
+  const importPresetFile = useCallback(
+    async (file: File) => {
+      if (!snapshot) return;
+      if (editTargetId === null) {
+        setError("Select User 1, User 2, or User 3 before importing a preset.");
+        return;
+      }
+      let text: string;
+      try {
+        text = await file.text();
+      } catch {
+        setError("The selected file could not be read.");
+        return;
+      }
+      if (!controllerRef.current?.isConnected) return;
+      try {
+        const imported = parsePresetFile(text, snapshot.eqCount);
+        setDraft(imported);
+        setDirty(true);
+        setError(null);
+        setNotice(
+          `Imported ${imported.bands.length} bands into the draft. Review the values, then Apply changes.`,
+        );
+      } catch (importError) {
+        setError(errorMessage(importError));
+      }
+    },
+    [editTargetId, snapshot],
+  );
+
   const clearLogs = useCallback(() => setLogs([]), []);
   const clearMessages = useCallback(() => {
     setError(null);
@@ -403,6 +473,8 @@ export function useTinyDevice() {
     setVolume,
     setUac,
     savePreset,
+    renamePreset,
+    importPresetFile,
     clearLogs,
     clearMessages,
   };

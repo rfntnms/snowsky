@@ -1,0 +1,169 @@
+{
+  "createdAt": "2026-12-27T16:20:00+07:00",
+  "preset": 160,
+  "bandIndex": 0,
+  "bandNumber": 1,
+  "oldGain": 3.7,
+  "newGain": 4.7,
+  "baseline": {
+    "id": 160,
+    "name": {
+      "text": "TINC2,",
+      "hex": "a054494e43322c0200"
+    },
+    "globalGain": 7.0,
+    "bands": [
+      {
+        "position": 0,
+        "gain": 3.7,
+        "frequency": 15000,
+        "qValue": 3.81,
+        "filterType": 0
+      },
+      {
+        "position": 1,
+        "gain": 0.7,
+        "frequency": 21,
+        "qValue": 5.41,
+        "filterType": 0
+      },
+      {
+        "position": 2,
+        "gain": -2.4,
+        "frequency": 98,
+        "qValue": 0.49,
+        "filterType": 0
+      },
+      {
+        "position": 3,
+        "gain": -7.5,
+        "frequency": 13000,
+        "qValue": 6.82,
+        "filterType": 0
+      },
+      {
+        "position": 4,
+        "gain": 5.8,
+        "frequency": 7000,
+        "qValue": 2.9,
+        "filterType": 0
+      },
+      {
+        "position": 5,
+        "gain": -0.9,
+        "frequency": 160,
+        "qValue": 2.8,
+        "filterType": 0
+      },
+      {
+        "position": 6,
+        "gain": 2.2,
+        "frequency": 530,
+        "qValue": 0.7,
+        "filterType": 0
+      },
+      {
+        "position": 7,
+        "gain": -2.9,
+        "frequency": 5500,
+        "qValue": 4.81,
+        "filterType": 0
+      },
+      {
+        "position": 8,
+        "gain": -3.1,
+        "frequency": 7100,
+        "qValue": 0.4,
+        "filterType": 0
+      },
+      {
+        "position": 9,
+        "gain": -5.6,
+        "frequency": 9100,
+        "qValue": 6.22,
+        "filterType": 0
+      }
+    ]
+  },
+  "expected": {
+    "id": 160,
+    "name": {
+      "text": "TINC2,",
+      "hex": "a054494e43322c0200"
+    },
+    "globalGain": 7.0,
+    "bands": [
+      {
+        "position": 0,
+        "gain": 4.7,
+        "frequency": 15000,
+        "qValue": 3.81,
+        "filterType": 0
+      },
+      {
+        "position": 1,
+        "gain": 0.7,
+        "frequency": 21,
+        "qValue": 5.41,
+        "filterType": 0
+      },
+      {
+        "position": 2,
+        "gain": -2.4,
+        "frequency": 98,
+        "qValue": 0.49,
+        "filterType": 0
+      },
+      {
+        "position": 3,
+        "gain": -7.5,
+        "frequency": 13000,
+        "qValue": 6.82,
+        "filterType": 0
+      },
+      {
+        "position": 4,
+        "gain": 5.8,
+        "frequency": 7000,
+        "qValue": 2.9,
+        "filterType": 0
+      },
+      {
+        "position": 5,
+        "gain": -0.9,
+        "frequency": 160,
+        "qValue": 2.8,
+        "filterType": 0
+      },
+      {
+        "position": 6,
+        "gain": 2.2,
+        "frequency": 530,
+        "qValue": 0.7,
+        "filterType": 0
+      },
+      {
+        "position": 7,
+        "gain": -2.9,
+        "frequency": 5500,
+        "qValue": 4.81,
+        "filterType": 0
+      },
+      {
+        "position": 8,
+        "gain": -3.1,
+        "frequency": 7100,
+        "qValue": 0.4,
+        "filterType": 0
+      },
+      {
+        "position": 9,
+        "gain": -5.6,
+        "frequency": 9100,
+        "qValue": 6.22,
+        "filterType": 0
+      }
+    ]
+  },
+  "source": "app-driven Save to flash click-through"
+}

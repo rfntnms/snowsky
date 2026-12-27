@@ -1,0 +1,4 @@
+Connected: FIIO SNOWSKY TINY A (path b'DevSrvsID:4295448321')
+After replug: active preset=0, firmware=1.3.0
+Post-replug test state matches expected: True
+SAVE VERIFICATION: PASSED — the test change survived a physical replug.

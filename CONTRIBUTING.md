@@ -79,6 +79,8 @@ Keep the backup file. Review it before committing because preset names can be pe
 
 Do not test UAC writes or firmware updates without a recovery plan. Firmware updates and factory reset are out of scope for this repository.
 
+Use the [hardware validation matrix](docs/hardware-validation-matrix.md) when testing other TINY A firmware or TINY B. Do not enable a new product ID until its identity, slot mapping, save path, and recovery path are verified.
+
 When reporting hardware results, include:
 
 - Operating system and version
