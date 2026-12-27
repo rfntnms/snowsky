@@ -11,6 +11,7 @@
   --muted: #625e54;
   --line: #d3cbbb;
   --line-strong: #8e8573;
+  --field-border: #857c6a;
   --accent: #a8451b;
   --ok: #2d5a3f;
   --warn: #7a4310;
@@ -274,7 +275,7 @@ button {
 .button.ghost {
   color: var(--ink-2);
   background: var(--surface);
-  border-color: var(--line-strong);
+  border-color: var(--field-border);
 }
 
 .button.ghost:hover:not(:disabled) {
@@ -319,7 +320,9 @@ button {
 }
 
 .button:disabled {
-  opacity: 0.5;
+  color: var(--muted);
+  background: var(--paper-deep);
+  border-color: var(--field-border);
 }
 
 .button.small {
@@ -447,6 +450,7 @@ button {
 
 .cover h1 em {
   font-weight: 500;
+  color: var(--accent);
 }
 
 .cover-lead {
@@ -564,7 +568,7 @@ button {
 }
 
 .steps li::marker {
-  color: var(--accent);
+  color: var(--muted);
   font-family: var(--font-mono);
   font-size: 0.85rem;
 }
@@ -671,7 +675,7 @@ button {
 }
 
 .edit-state.is-editing strong {
-  color: var(--accent);
+  color: var(--ink);
 }
 
 .edit-state.is-locked strong {
@@ -698,7 +702,7 @@ button {
   width: 100%;
   min-height: 44px;
   padding: 9px 12px;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--field-border);
   border-radius: var(--radius);
   color: var(--ink);
   background-color: var(--surface);
@@ -712,11 +716,13 @@ button {
 }
 
 .select:disabled {
-  opacity: 0.5;
+  color: var(--muted);
+  background-color: var(--paper-deep);
+  border-color: var(--line-strong);
 }
 
 .select.compact {
-  min-height: 40px;
+  min-height: 44px;
   padding: 7px 8px;
   font-size: 0.8rem;
   font-weight: 500;
@@ -904,7 +910,7 @@ button {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 32px;
+  height: 44px;
   margin: 0;
   padding: 0;
   border: 0;
@@ -923,7 +929,7 @@ button {
   background: linear-gradient(
     to right,
     var(--accent) 0 var(--gain-pct, 50%),
-    #c9bfad var(--gain-pct, 50%) 100%
+    var(--field-border) var(--gain-pct, 50%) 100%
   );
 }
 
@@ -944,10 +950,14 @@ button {
   background: var(--paper-deep);
 }
 
+.range:hover:not(:disabled)::-webkit-slider-thumb {
+  background: var(--paper-deep);
+}
+
 .range::-moz-range-track {
   height: 4px;
   border-radius: 2px;
-  background: #c9bfad;
+  background: var(--field-border);
 }
 
 .range::-moz-range-progress {
@@ -965,6 +975,10 @@ button {
   cursor: grab;
 }
 
+.range:hover:not(:disabled)::-moz-range-thumb {
+  background: var(--paper-deep);
+}
+
 .range:disabled {
   opacity: 0.5;
 }
@@ -975,7 +989,7 @@ button {
 }
 
 .range-large {
-  height: 40px;
+  height: 44px;
 }
 
 .range-large::-webkit-slider-runnable-track {
@@ -1065,7 +1079,7 @@ button {
   width: 100%;
   min-height: 44px;
   padding: 6px 8px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-border);
   border-radius: var(--radius);
   color: var(--ink-2);
   background: var(--surface);
@@ -1076,7 +1090,7 @@ button {
 }
 
 .band-pick:hover {
-  border-color: var(--line-strong);
+  border-color: var(--ink-2);
   background: var(--paper-deep);
 }
 
@@ -1130,9 +1144,9 @@ button {
   gap: 5px;
   width: 100%;
   min-width: 0;
-  height: 40px;
+  height: 44px;
   padding: 0 9px;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--field-border);
   border-radius: var(--radius);
   background: var(--surface);
 }
@@ -1142,8 +1156,19 @@ button {
   outline-offset: 1px;
 }
 
+.number-field:not(.is-disabled):hover {
+  border-color: var(--ink-2);
+}
+
 .number-field.is-disabled {
-  opacity: 0.6;
+  border-color: var(--line-strong);
+  background: var(--paper-deep);
+}
+
+.number-field.is-disabled input,
+.number-field.is-disabled .number-suffix {
+  color: var(--muted);
+  -webkit-text-fill-color: var(--muted);
 }
 
 .number-field input {
@@ -1262,7 +1287,7 @@ button {
   gap: 4px;
   margin-top: 16px;
   padding: 4px;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--field-border);
   border-radius: var(--radius);
   background: var(--paper-deep);
 }
@@ -1294,7 +1319,7 @@ button {
 
 .segment.is-current {
   color: var(--ink);
-  border-color: var(--accent);
+  border-color: var(--ink-2);
   background: var(--surface);
 }
 
@@ -1302,12 +1327,12 @@ button {
   opacity: 1;
 }
 
-.segment.is-current:disabled {
-  cursor: default;
+.segment:disabled:not(.is-current) {
+  color: var(--muted);
 }
 
-.segment:disabled:not(.is-current) {
-  opacity: 0.55;
+.segment:disabled:not(.is-current) .segment-note {
+  color: var(--muted);
 }
 
 .segment-label {
@@ -1372,6 +1397,10 @@ button {
   accent-color: var(--accent);
 }
 
+.checkbox-row:hover {
+  color: var(--ink);
+}
+
 /* Diagnostics */
 
 .diagnostics {
@@ -1395,6 +1424,10 @@ button {
 }
 
 .diagnostics summary:active {
+  background: var(--paper-deep);
+}
+
+.diagnostics summary:hover {
   background: var(--paper-deep);
 }
 
@@ -1504,7 +1537,7 @@ button {
 }
 
 .log-entry.level-rx .log-level {
-  color: var(--accent);
+  color: var(--ink-2);
 }
 
 .log-entry.level-error .log-level {
@@ -1602,7 +1635,7 @@ dialog.modal::backdrop {
   flex: 0 0 auto;
   width: 44px;
   height: 44px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-border);
   border-radius: var(--radius);
   color: var(--ink-2);
   background: var(--surface);
@@ -1611,7 +1644,7 @@ dialog.modal::backdrop {
 }
 
 .icon-button:hover:not(:disabled) {
-  border-color: var(--line-strong);
+  border-color: var(--ink-2);
   color: var(--ink);
   background: var(--paper-deep);
 }
@@ -1621,7 +1654,9 @@ dialog.modal::backdrop {
 }
 
 .icon-button:disabled {
-  opacity: 0.5;
+  color: var(--muted);
+  background: var(--paper-deep);
+  border-color: var(--field-border);
 }
 
 .modal-body {
@@ -1754,6 +1789,20 @@ dialog.modal::backdrop {
   .band-gain .number-field {
     flex: 0 0 92px;
   }
+
+  .eq-chart {
+    min-width: 840px;
+  }
+
+  .chart-scroll-hint {
+    display: inline;
+  }
+
+  .number-field input,
+  .select,
+  .select.compact {
+    font-size: 1rem;
+  }
 }
 
 @media (max-width: 760px) {
@@ -1855,33 +1904,6 @@ dialog.modal::backdrop {
     white-space: normal;
   }
 
-  .eq-chart {
-    min-width: 840px;
-  }
-
-  .chart-scroll-hint {
-    display: inline;
-  }
-
-  .range,
-  .range-large {
-    height: 44px;
-  }
-
-  .number-field {
-    height: 44px;
-  }
-
-  .number-field input {
-    font-size: 1rem;
-  }
-
-  .select,
-  .select.compact {
-    min-height: 44px;
-    font-size: 1rem;
-  }
-
   .side-panel {
     grid-template-columns: 1fr;
   }
@@ -1938,6 +1960,25 @@ dialog.modal::backdrop {
 
   .banner-dismiss {
     margin-right: -10px;
+  }
+}
+
+@media (max-width: 380px) {
+  .device-plate {
+    grid-template-columns: 1fr;
+    justify-items: start;
+  }
+
+  .device-plate img {
+    width: 150px;
+  }
+
+  .device-plate figcaption {
+    width: 100%;
+    padding-top: 12px;
+    padding-left: 0;
+    border-top: 1px solid var(--line);
+    border-left: 0;
   }
 }
 

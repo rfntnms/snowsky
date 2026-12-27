@@ -299,7 +299,7 @@ export class TinyAController {
     }
 
     const commandText = reply.command === null
-      ? "—"
+      ? "unknown"
       : `0x${reply.command.toString(16).padStart(2, "0")}`;
     const label = reply.direction === "get"
       ? "GET"

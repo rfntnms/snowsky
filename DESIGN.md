@@ -27,13 +27,14 @@ Light only. The app sits beside other desktop windows for short editing sessions
 | `--ink-2` | `#45423B` | Body copy |
 | `--muted` | `#625E54` | Secondary labels and helper copy |
 | `--line` | `#D3CBBB` | Structural hairlines only |
-| `--line-strong` | `#8E8573` | Control boundaries and input borders |
-| `--accent` | `#A8451B` | The live signal: response curve, selected band, focus, warning confirmation |
+| `--line-strong` | `#8E8573` | Panel borders and hairline emphasis |
+| `--field-border` | `#857C6A` | Control boundaries on surface and paper-deep |
+| `--accent` | `#A8451B` | The live signal: response curve, selected band, slider fill, focus, warning confirmation, and the product name accent |
 | `--ok` | `#2D5A3F` | Connected state, paired with text |
 | `--warn` | `#7A4310` | Guardrail emphasis, paired with text |
 | `--danger` | `#9C2929` | Error state, paired with text |
 
-Checked text pairs: ink on paper 15.29:1, body ink on paper 8.81:1, muted on paper 5.68:1, muted on surface 6.04:1, white on accent 5.95:1, accent on paper 5.22:1, line-strong on surface 3.41:1 (non-text boundaries).
+Checked text pairs: ink on paper 15.29:1, body ink on paper 8.81:1, muted on paper 5.68:1, muted on surface 6.04:1, muted on paper-deep 5.15:1, white on accent 5.95:1, accent on paper 5.22:1, field-border on surface 3.85:1 and on paper-deep 3.29:1 (non-text boundaries).
 
 ## Typography
 
@@ -41,7 +42,7 @@ Checked text pairs: ink on paper 15.29:1, body ink on paper 8.81:1, muted on pap
 - Interface and body: `"Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif`. The stack uses common system faces to stay readable at small sizes without a web font request.
 - Numbers, protocol values, and log data: `"SFMono-Regular", "Cascadia Mono", "Courier New", ui-monospace, monospace`. Tabular figures keep values aligned while editing.
 
-No uppercase, wide-tracked eyebrow labels. Labels use sentence case. The only accent text emphasis is a live editing state or a read-only warning, and both keep their literal words.
+No uppercase, wide-tracked eyebrow labels. Labels use sentence case. The welcome product name takes the single copper text accent; state copy keeps its literal words and is not carried by color alone.
 
 ## Layout and Rhythm
 
@@ -53,7 +54,7 @@ No uppercase, wide-tracked eyebrow labels. Labels use sentence case. The only ac
 
 ## Components and States
 
-- Buttons are flat rectangles with ordinary hover, active, disabled, and focus states. The primary button is ink, not copper; copper stays reserved for the live signal and confirmation of risky actions.
+- Buttons are flat rectangles with ordinary hover, active, disabled, and focus states. Disabled controls keep muted text on paper-deep instead of fading below text contrast. The primary button is ink, not copper; copper stays reserved for the live signal and confirmation of risky actions.
 - Band selection is a native button with `aria-pressed`, not a clickable row wrapper. Inputs and selects stay native.
 - Status dots appear only for the real WebHID connection state and never glow or pulse. The busy spinner appears only while an operation is running.
 - The screen has distinct loading, empty-log, unsupported-browser, failed-read, read-only preset, dirty edit, and clean states. Each names what happened and the next available action.
@@ -61,7 +62,7 @@ No uppercase, wide-tracked eyebrow labels. Labels use sentence case. The only ac
 
 ## Motion
 
-Hover, focus, and press color changes only. The only looping motion is the busy spinner while a device operation is in progress. Non-essential transitions stop under `prefers-reduced-motion: reduce`. Nothing is scroll-revealed or animated on load.
+Hover, focus, and press color changes only. The only looping motion is the busy spinner while a device operation is in progress. Non-essential transitions stop under `prefers-reduced-motion: reduce`. Nothing is scroll-revealed or animated on load. The slider track uses a hard-stop fill to show the current value, not a decorative gradient.
 
 ## Assets
 
