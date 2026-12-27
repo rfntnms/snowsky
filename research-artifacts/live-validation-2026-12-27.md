@@ -1,12 +1,13 @@
-# Live TINY A validation on target Mac — 2026-12-27
+# Live TINY A validation on the reference unit, 2026-12-27
 
-Source: live validation reported by the project lead to the `fiio-web-research`
-subagent during this session. This is an internal hardware observation log, not
-an external web source. The static-research agent did not operate the device.
+This is the raw observation log from the v0.1 validation pass on a reference
+TINY A unit. It is kept as primary evidence for
+[docs/live-validation.md](../docs/live-validation.md). The static-research
+pass did not operate the device.
 
 ## Environment
 
-- Host: target Mac, macOS 27.2.1.
+- Host: reference machine, macOS 27.2.1.
 - Browser: Chrome 159.
 - API: Chrome WebHID.
 - Device: attached as USB `2972:0147` (SNOWSKY TINY A), report ID `7`.
@@ -57,15 +58,14 @@ an external web source. The static-research agent did not operate the device.
 - No persistent preset save was established.
 - Volume/balance writes and name writes were not reported in this live pass.
 
-## Lead's interpretation of the preset numbering
+## Interpretation of the preset numbering
 
-The lead's assessment is that the evidence strongly suggests firmware 1.3.0
-uses `160`/`161`/`162` for the three user slots, while the upstream 1.00
-hardware notes used `7`/`8`/`9`. This is therefore best framed as a
-firmware-version-dependent numbering change, not merely unresolved equivalence.
-Persistent-save behavior should still be confirmed on the target firmware.
-State `10` is reachable, but its semantic meaning and the unexpectedly long
-settle time remain unresolved.
+The evidence strongly suggests firmware 1.3.0 uses `160`/`161`/`162` for the
+three user slots, while the upstream 1.00 hardware notes used `7`/`8`/`9`. This
+is therefore best framed as a firmware-version-dependent numbering change, not
+merely unresolved equivalence. Persistent-save behavior was later confirmed on
+firmware 1.3.0; see the follow-up section below. State `10` is reachable, but
+its semantic meaning and the unexpectedly long settle time remain unresolved.
 
 ## Follow-up v0.1 app validation (same unit)
 

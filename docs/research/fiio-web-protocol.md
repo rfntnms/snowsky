@@ -1,31 +1,32 @@
 # FiiO Control web app ↔ SnowSky TINY A: transport and protocol research
 
-**Research date:** 2026-12-27  
-**Target:** FiiO/SnowSky TINY A (also called TINY B where it shares the same control path)  
+**Research date:** 2026-12-27<br>
+**Device:** FiiO/SnowSky TINY A (also called TINY B where it shares the same control path)<br>
 **Goal:** determine what a local custom WebUI must implement to replace FiiO Control for TINY A, with special attention to whether BLE is involved.
 
 **Evidence labels used below**
 
 - **[WEB]** Directly verified in the currently served FiiO Control web client (static bundle inspection).
-- **[HW]** Reported as tested on TINY A/B hardware by the maintainers of the open-source `snowsky-tiny-a-oss` project. I did not have a TINY A attached to this research environment and did not independently repeat those hardware tests.
+- **[HW]** Reported as tested on TINY A/B hardware by the maintainers of the open-source `snowsky-tiny-a-oss` project. This research pass did not have a TINY A attached and did not independently repeat those hardware tests.
 - **[DOC]** Official FiiO product/support/firmware material.
 - **[CONFLICT]** Sources disagree, or the value is unresolved and must be tested on the target firmware.
 - **[REL]** Applies to a different FiiO device family, not TINY A.
-- **[LIVE]** Reported by the project lead from live validation on the target Mac
-  (Chrome 159, macOS 27.2.1, TINY A `2972:0147`, Chrome WebHID) on 2026-12-27.
-  Recorded in the internal log [29]. These are newer runtime observations than
-  the static bundle and the older `snowsky-tiny-a-oss` hardware tests.
+- **[LIVE]** Observed during live validation on the reference TINY A unit
+  (Chrome 159, macOS 27.2.1, TINY A `2972:0147`, Chrome WebHID, firmware 1.3.0)
+  on 2026-12-27. Recorded in [docs/live-validation.md](../live-validation.md) [29].
+  These are newer runtime observations than the static bundle and the older
+  `snowsky-tiny-a-oss` hardware tests.
 
 ## 0. Bottom line
 
 1. **TINY A is not a BLE device control target.** It is a USB-C DAC/amp dongle whose configuration channel is a vendor-defined USB HID interface. Independent hardware enumeration found USB ID `2972:0147` for TINY A and `2972:0148` for TINY B, a HID interface, and three UAC2 audio interfaces; the control app uses hidraw/WebHID report ID `7`. No BLE advertisement, GATT service, or characteristic has been documented for TINY A. [5][13][14]
-2. **The current FiiO Control web client has no Web Bluetooth code path.** It uses `navigator.hid.requestDevice(...)` for USB/HID products and `navigator.serial.requestPort(...)` for serial products. I scanned the entry bundle and all 56 JavaScript chunks it references: there were zero references to `navigator.bluetooth`, `getPrimaryService`, `startNotifications`, `writeValueWithResponse`, or `requestLEScan`. [1][2]
-3. **macOS Chrome/Edge is viable, but via WebHID.** Chrome's own documentation says Web Bluetooth is supported on Mac (Chrome 56+; with some API limitations), and Chrome/Edge support WebHID from version 89. Safari and Firefox support neither WebHID nor Web Bluetooth in the current MDN compatibility data. For TINY A, use WebHID in desktop Chrome or Edge. This was **confirmed live** on the target Mac: Chrome 159 on macOS 27.2.1 connected to `2972:0147` and opened Report ID 7. [20][21][22][23][24][29]
+2. **The current FiiO Control web client has no Web Bluetooth code path.** It uses `navigator.hid.requestDevice(...)` for USB/HID products and `navigator.serial.requestPort(...)` for serial products. This research scanned the entry bundle and all 56 JavaScript chunks it references: there were zero references to `navigator.bluetooth`, `getPrimaryService`, `startNotifications`, `writeValueWithResponse`, or `requestLEScan`. [1][2]
+3. **macOS Chrome/Edge is viable, but via WebHID.** Chrome's own documentation says Web Bluetooth is supported on Mac (Chrome 56+; with some API limitations), and Chrome/Edge support WebHID from version 89. Safari and Firefox support neither WebHID nor Web Bluetooth in the current MDN compatibility data. For TINY A, use WebHID in desktop Chrome or Edge. This was **confirmed live** on the reference unit: Chrome 159 on macOS 27.2.1 connected to `2972:0147` and opened Report ID 7. [20][21][22][23][24][29]
 4. **A static site is sufficient; no application backend or native noble/bleak bridge is required.** WebHID talks to the dongle from the page; a static file host is enough. Serve the site over HTTPS or loopback (`http://localhost`) and trigger the device chooser from a user gesture. A BLE bridge cannot substitute for a missing HID path because TINY A's control transport is not BLE. [20][21][25][26]
 5. **The TINY HID protocol is compact and now well understood, but changed between builds.** The current client builds frames with a 16-bit sequence number and a CRC-8/MAXIM byte:
    `[0xAA|0xBB, 0x0A|0x0B, seq_hi, seq_lo, cmd, len, payload..., crc8, 0xEE]`.
    An explicit HID Report ID `7` precedes this frame on the wire. The main PEQ commands are `0x15` (band), `0x16` (preset), `0x17` (global gain), `0x18` (band count), `0x19` (save), `0x1A` (EQ switch), `0x1B` (reset), and `0x0B` (firmware version). [2][14]
-6. **User-slot numbering is firmware-version-dependent, and the `1.3.0` save path is now verified.** Current web UI code labels the three user presets `160`, `161`, `162`. On live firmware `1.3.0`, the official Device page rendered three custom presets from those slots (two named decodes from `0xA0`/`0xA1`, plus `FH3`), strongly supporting `160–162` as the user slots there. The older open-source hardware notes for firmware `1.00` instead used commit-capable user-flash slots `7`, `8`, `9`. The active preset was `10` initially and `162` after navigation. The follow-up app pass showed that the original curve is stored in User 3 (`162`) and that `10` is the working-copy context after band writes; the app keeps the chosen user-preset edit target separate from the device-reported preset. `SAVE 0x19` with payload `a0` was confirmed to persist User 1 across a physical replug on `1.3.0`; the slot was restored from backup and all three user slots matched again after a second replug. [2][7][14][29][30]
+6. **User-slot numbering is firmware-version-dependent, and the `1.3.0` save path is now verified.** Current web UI code labels the three user presets `160`, `161`, `162`. On live firmware `1.3.0`, the official Device page rendered three custom presets from those slots (two named decodes from `0xA0`/`0xA1`, plus a third custom label), strongly supporting `160–162` as the user slots there. The older open-source hardware notes for firmware `1.00` instead used commit-capable user-flash slots `7`, `8`, `9`. The active preset was `10` initially and `162` after navigation. The follow-up app pass showed that the original curve is stored in User 3 (`162`) and that `10` is the working-copy context after band writes; the app keeps the chosen user-preset edit target separate from the device-reported preset. `SAVE 0x19` with payload `a0` was confirmed to persist User 1 across a physical replug on `1.3.0`; the slot was restored from backup and all three user slots matched again after a second replug. [2][7][14][29][30]
 7. **UAC status read works live, but UAC switching is not yet a safe web feature.** `0x20` `UAC_VERSION` returned `01` on the live device, so firmware support for reading it is confirmed. The official product page says the web interface can change UAC, while the current web UI gates the UAC widget away from TINY A and the official TINY FAQ describes Android control. No UAC write has been validated; switching may re-enumerate the dongle and remove the HID control channel. Keep the write path gated and clearly experimental. [2][3][5][6][13][14][28][29]
 
 ## 1. Scope, evidence, and limitations
@@ -36,10 +37,10 @@
 |---|---|---|
 | FiiO Control web app | `GET https://fiiocontrol.fiio.com/welcome` returned the SPA shell loading `index-HneT3M3m.js`; server `Last-Modified` was 2026-12-24. The main bundle was 2,413,834 bytes and referenced 56 further JS chunks. SHA-256 of the main bundle: `0c72eaeedbdaf13996626d3ce8b37e507509b2a8c3cdf1331e8ab6640c209de4`. | [main bundle](../../research-artifacts/fiio-control/index-HneT3M3m.js), [chunk directory](../../research-artifacts/fiio-control/js) |
 | Official TINY material | Product page, TINY FAQs, and current firmware/version manifests from FiiO's servers. | [product page](../../research-artifacts/fiio-official/pages/tiny.html), [FAQ pages](../../research-artifacts/fiio-official/faq), [firmware](../../research-artifacts/fiio-official/firmware) |
-| Hardware reverse engineering | `w0palphotos/snowsky-tiny-a-oss`, commit `d0a3e9593085f5381d2b0ae71c31cf8b8fca25fe`, README, `PROTOCOL.md`, `REVERSING.md`, per-feature verification logs, and source. | [clone](../../research-artifacts/github/clones/snowsky-tiny-a-oss) |
-| Comparable FiiO BLE projects | BTA30 protocol notes, K13 R2R BLE code, and UTWS5 GAIA/RFCOMM protocol notes. | [BTA30](../../research-artifacts/github/clones/fiio-bta30-protocol), [K13](../../research-artifacts/github/clones/fiio-k13-control), [UTWS5](../../research-artifacts/github/clones/utws-control) |
+| Hardware reverse engineering | `w0palphotos/snowsky-tiny-a-oss`, commit `d0a3e9593085f5381d2b0ae71c31cf8b8fca25fe`, README, `PROTOCOL.md`, `REVERSING.md`, per-feature verification logs, and source. | [upstream repository](https://github.com/w0palphotos/snowsky-tiny-a-oss/tree/d0a3e9593085f5381d2b0ae71c31cf8b8fca25fe) |
+| Comparable FiiO BLE projects | BTA30 protocol notes, K13 R2R BLE code, and UTWS5 GAIA/RFCOMM protocol notes. | [BTA30](https://github.com/Hypfer/fiio-bta30-protocol), [K13](https://github.com/SmookeyDev/fiio-k13-control), [UTWS5](https://github.com/OMNIDROID2995/utws-control) |
 | Browser compatibility | Chrome WebHID/Web Bluetooth documentation, MDN reference, MDN browser-compat-data JSON, WebHID standard, and MDN secure-context documentation. | [compat JSON](../../research-artifacts/browser-compat) |
-| Live validation on target Mac | Chrome 159, macOS 27.2.1, USB `2972:0147`, Chrome WebHID Report ID 7. Runtime reads, reply framing, async preset behavior, and unsupported commands. | [live log](../../research-artifacts/live-validation-2026-12-27.md) |
+| Live validation on the reference unit | Chrome 159, macOS 27.2.1, USB `2972:0147`, Chrome WebHID Report ID 7. Runtime reads, reply framing, async preset behavior, and unsupported commands. | [validation record](../live-validation.md) |
 
 The older bundle URL cited by the reverse-engineering notes
 (`https://fiiocontrol.fiio.com/static/js/index-Cv2NOJmJ.js`) now returns the
@@ -49,11 +50,11 @@ diffed directly. The saved response is
 
 ### 1.2 Limitations
 
-- Static inspection proves what the **served web client** sends and expects; it does not prove every command works on every firmware. The initial static research had no TINY A attached. Partway through, the project lead supplied live validation on the target Mac [29]; those results are integrated below and are distinguished from both the static bundle and the older open-source hardware tests.
+- Static inspection proves what the **served web client** sends and expects; it does not prove every command works on every firmware. The initial static research had no TINY A attached. A later validation pass on a reference unit supplied live results [29]; those results are integrated below and are distinguished from both the static bundle and the older open-source hardware tests.
 - Hardware-verified statements attributed to [13]/[14] come from the public
   open-source project's live tests and USB captures. They were not repeated
-  independently here.
-- I found no official public protocol specification. Everything in this area is
+  independently in this research pass.
+- This research found no official public protocol specification. Everything in this area is
   recovered from client bundles, firmware, captures, or third-party projects,
   so protocol drift across builds is a first-class risk.
 
@@ -94,7 +95,7 @@ support is a deployment constraint, not something to design around with a BLE
 fallback. [20][21][23]
 
 This is no longer only a compatibility-table inference: on 2026-12-27 the
-project lead connected to a live TINY A with Chrome 159 on macOS 27.2.1 using
+validation pass connected to a TINY A with Chrome 159 on macOS 27.2.1 using
 Chrome WebHID, Report ID 7. The chooser showed device rows, but macOS
 accessibility exposed it as an empty table; clicking inside the table enabled
 **Connect**. FiiO's official chooser behaved the same way and connected
@@ -187,7 +188,7 @@ should not be assumed to apply to TINY A.
 - Incoming `inputreport` event data starts with the FiiO frame's `BB`/`AA`
   header, not the Report ID. The current client matches hex strings beginning
   `bb0b...`; this confirms the Report ID is not part of `event.data`. The live
-  63-byte input reports on the target Mac likewise started at frame byte 0. [2][29]
+  63-byte input reports on the reference unit likewise started at frame byte 0. [2][29]
 - A frame's meaningful length is `8 + payloadLen` bytes including head, start,
   sequence, command, length, payload, CRC, and stop. Hardware notes report that
   some replies carry trailing junk after `0xEE`; parse by the length field and
@@ -216,7 +217,7 @@ that array, then appends `0xEE`. The sequence generator is a module-level
 
 **CRC algorithm.** The 256-entry lookup table in the current bundle is the
 CRC-8/MAXIM ("Dallas") table: polynomial `0x31` (reflected `0x8C`), initial value
-`0x00`, no final XOR, LSB-first. I verified the table against the standard
+`0x00`, no final XOR, LSB-first. The table was verified against the standard
 reflected implementation (for example, CRC-8/MAXIM of ASCII `123456789` is
 `0xA1`). The CRC covers the direction/start bytes, both sequence bytes, command,
 length, and payload. It does not cover `0xEE`. [2]
@@ -322,7 +323,7 @@ and reply payload bytes begin at offset 6 unless noted.
 | `0x19` | `PEQ_SAVE` | Set: `[presetId]` as selected by the client. | No ordinary data reply; short `00 EE ...` acknowledgement and delayed unsolicited update reported. | [WEB][HW][LIVE] Older `1.00` tests committed user slots `7`/`8`/`9`. On live `1.3.0`, `SAVE` with payload `a0` committed User 1; the change survived a physical replug, was restored from backup, and all three slots matched after a second replug. No unsolicited broadcast was seen during a 12-second listen. [29][30] |
 | `0x1A` | `PEQ_SWITCH` | Get: empty. Set: one byte 0/1. | Read byte 6. | [HW] command worked in older hardware experiments, but the current client treats TINY A/B as always enabled and does not send it. [LIVE] timed out on live firmware `1.3.0`; treat as unsupported and do not expose an EQ-off switch in the MVP. |
 | `0x1B` | `RESET_PRE` | Set: empty | Resets PEQ. | [WEB][HW] |
-| `0x30` | `PEQ_NAME` | Get: `[presetIndex]`. Set: preset index bytes followed by name bytes. | Read returns name bytes; current client removes trailing NULs. | [WEB] Current client enables custom-preset-name editing for TINY A/B (max 8 characters, stripped to word characters). [LIVE] Reading names for IDs 160/161 returned payload `[id, 8 name bytes]`; the official page decoded them into two custom buttons and a third custom button `FH3` (consistent with 162). CRCs can be omitted. Name writes were not validated. |
+| `0x30` | `PEQ_NAME` | Get: `[presetIndex]`. Set: preset index bytes followed by name bytes. | Read returns name bytes; current client removes trailing NULs. | [WEB] Current client enables custom-preset-name editing for TINY A/B (max 8 characters, stripped to word characters). [LIVE] Reading names for IDs 160/161 returned payload `[id, 8 name bytes]`; the official page decoded them into two custom buttons and a third custom label (consistent with 162). CRCs can be omitted. Name writes were not validated. |
 | `0x01` | `VOL_MAX` | Get: empty (generic). Set: `[max]` (60 or 120). | Read byte 6 if supported. | [WEB] Generic get/set command; [HW] reported write-only with 60 = 60 A and 120 = 120 B steps. [LIVE] timed out on firmware `1.3.0`; treat as unsupported. |
 | `0x02` | `VOL_OUTPUT` | Get: empty. Set: `[0..60]`. | Read byte 6. | [WEB] Generic command; product page claims precise web volume control [5]. [HW] reported volume read/write working. [LIVE] read returned `0x3c` (60); live writes were not reported. Verify exact steps before exposing a slider. |
 | `0x04` | `FILTER_MODE` | Get: empty. Set: `[mode]`. | Read byte 6. | [WEB] Generic; [HW] reported read acknowledgements without usable data on TINY A. [LIVE] timed out on firmware `1.3.0`; treat as unsupported. |
@@ -431,16 +432,16 @@ set:
 - The first active-preset read (`0x16`) returned `10`, which is absent from the
   current bundle's static TINY A list above. Later, after using the official web
   UI and navigating, a read returned `162` (`0xA2`). During the later v0.1 app
-  validation, the original curve was read back from **User 3 · FH3 (`162`)**,
+  validation, the original curve was read back from **User 3 (`162`)**,
   and preset `10` appeared as the **working-copy context** after band writes.
   Selecting a normal user preset confirmed within about three seconds in the
   app pass; some unusual transitions around `10` were much slower. The v0.1
   app therefore tracks the selected user preset as the edit target separately
   from the device-reported active preset.
 - The official page's Device view listed: Jazz, Pop, Rock, Dance, R&B, Classic,
-  Hip-Pop, `TINC2,\x02`, a garbled label beginning `FUN...\x01|`, `FH3`, and
+  Hip-Pop, two custom labels containing control bytes, a third custom label, and
   Close EQ. It rendered three custom-preset buttons: the two names decoded from
-  `0xA0`/`0xA1`, plus `FH3` (consistent with the third user slot at `162`).
+  `0xA0`/`0xA1`, plus the third user slot at `162`.
 - Reading `0x30` names for IDs `160` and `161` returned payloads of the form
   `[id, 8 name bytes]`; those names were the two garbled strings. The replies
   could omit CRC/trailer bytes. No name write was validated. [29]
@@ -473,9 +474,9 @@ TINY A/B as always-on and does not send `0x1A`, but still offers the Close
 preset in the preset dropdown. It should be treated as a preset/bypass state,
 not as a generic EQ disable switch. [2]
 
-### 4.9 Live validation summary (target Mac, 2026-12-27)
+### 4.9 Live validation summary (reference unit, 2026-12-27)
 
-The project lead validated the core path on the target Mac using Chrome 159,
+The validation pass covered the core path on the reference unit using Chrome 159,
 macOS 27.2.1, Chrome WebHID, and a TINY A enumerated as `2972:0147`. The full
 observation log is [29]. Key findings:
 
@@ -516,7 +517,7 @@ observation log is [29]. Key findings:
 
 The production Vite app was validated against the same unit in Chrome 159:
 
-- `SET_PEQ_PRE` to User 3 · FH3 (`162`) was accepted and confirmed in under
+- `SET_PEQ_PRE` to User 3 (`162`) was accepted and confirmed in under
   three seconds.
 - `SET_PEQ_PARAMS 0x15` changed band 1 from `-3.6 dB` to `-2.6 dB`; readback
   matched. The device then reported active preset `10` (working copy).
@@ -524,7 +525,7 @@ The production Vite app was validated against the same unit in Chrome 159:
   `-1.6 dB`; readback again matched. This demonstrates that band writes remain
   accepted after the device reports the working-copy preset `10`.
 - Restoring band 1 to `-3.6 dB` was accepted and read back correctly. A final
-  reload showed User 3 · FH3 active again, with global gain `-2.0 dB` and the
+  reload showed User 3 active again, with global gain `-2.0 dB` and the
   original band values in sync.
 - `SET 0x17` changed global gain from `-2.0 dB` to `-1.0 dB`; readback matched.
   Restoring `-2.0 dB` and reading it back also matched.
@@ -579,7 +580,7 @@ helper compensates writes until the readback matches.
 | Seven factory presets + three user-customized presets | [DOC][HW][LIVE] Confirmed functionally by FiiO FAQ and hardware. User-slot numbering appears firmware-version-dependent: `160–162` on live `1.3.0`; `7–9` in older `1.00` notes (section 4.7). |
 | Global preamp/gain | [WEB][HW][LIVE] Current web reads/writes `0x17`; hardware project verified ±12 dB behavior; v0.1 live pass verified `−2.0 → −1.0 → −2.0 dB` with readback. |
 | Save PEQ to device | [WEB][HW][LIVE] Command `0x19` committed User 1 (`0xA0`) on live `1.3.0`; the change survived a physical replug and the restored state was verified after a second replug. Exact commit timing remains uncharacterized. |
-| Custom preset names | [WEB][LIVE] Enabled for TINY A/B in the current client (max 8 chars). Live `0x30` reads for `0xA0`/`0xA1` returned `[id, 8 name bytes]`; the Device page rendered those names plus `FH3` for the third custom slot. Name encoding/writes need confirmation. |
+| Custom preset names | [WEB][LIVE] Enabled for TINY A/B in the current client (max 8 chars). Live `0x30` reads for `0xA0`/`0xA1` returned `[id, 8 name bytes]`; the Device page rendered those names plus a third custom label for the third custom slot. Name encoding/writes need confirmation. |
 | Firmware version | [WEB][HW][LIVE] Read via `0x0B`. Live `1.3.0` returned payload `[01 03 00]`; older `1.00` hardware notes report ASCII version bytes. Current official files advertise 1.3.0 (A) and 1.4.0 (B) as of the research date. [10][11][12][28][29] |
 | Volume control / max volume | [WEB][DOC][HW][LIVE] `0x02` live read returned 60; current client has `0x01`/`0x02`; product page advertises precise volume via web. `0x01` timed out on live `1.3.0` (unsupported); `0x02` write/readback was verified live (`60 → 59 → 60`). |
 | UAC 1.0/2.0 switch | [WEB][LIVE][CONFLICT] `0x20` live GET returned `01`, so reading UAC status works. The current web widget is product-gated away from TINY A [2][3]; service docs disagree (web vs Android) [5][6]; an older hardware build found it Android-only [13][14]. A UAC write is unverified and may remove the HID channel; the app keeps it behind an explicit experimental confirmation. |
@@ -609,7 +610,7 @@ TINY A web path. In the current bundle:
 - **Runtime values** are read from the device: band count with `0x18`, active
   preset with `0x16`, each band with `0x15`, global gain with `0x17`, and
   firmware version with `0x0B`. [2]
-- The current client fetches the firmware bytes for display; I did not find a
+- The current client fetches the firmware bytes for display; this research did not find a
   TINY A capability branch keyed on firmware version in the inspected path.
   Product identity, not firmware parsing, decides the TINY A UI behavior. [2]
 
@@ -764,7 +765,7 @@ sequences and optional CRC/trailer bytes on some commands. [29]
 
 ### 7.2 Phased delivery
 
-#### Phase 0 — Transport and persistent-save gate
+#### Phase 0: Transport and persistent-save gate
 
 Status: transport/read/save gate complete. The live pass, v0.1 app pass, and
 native save-verification pass confirmed Chrome WebHID on macOS 27.2.1, Report ID 7,
@@ -793,12 +794,12 @@ Remaining work:
    close/reopen and replug, and never write while a factory preset is the
    presumed context. [14][29]
 
-**Exit gate:** passed on Chrome on the target Mac. The ten-band/gain read path
+**Exit gate:** passed on Chrome on the reference unit. The ten-band/gain read path
 is stable, and a save to a verified 1.3.0 user slot survived a physical replug;
 the restore was verified after a second replug. Persistent-save UI is enabled
 for recognized user presets after Apply.
 
-#### Phase 1 — Read-only static WebUI
+#### Phase 1: Read-only static WebUI
 
 - Connect/disconnect flow using WebHID; clear browser requirement messaging.
 - Show device identity, firmware bytes, active preset, ten bands, global gain.
@@ -811,7 +812,7 @@ for recognized user presets after Apply.
 **Exit gate:** a new user can see and export their current TINY A PEQ state
 without opening FiiO Control; no write path exists in the build.
 
-#### Phase 2 — Volatile PEQ editing and verification
+#### Phase 2: Volatile PEQ editing and verification
 
 - Select only a user-custom preset (not a factory preset), using the Phase 0
   verified ID (likely `0xA0`/`0xA1`/`0xA2` on 1.3.0).
@@ -829,7 +830,7 @@ without opening FiiO Control; no write path exists in the build.
 are reversible via reload/reset, and do not persist across power cycles (so
 failed saves are visible rather than silently assumed).
 
-#### Phase 3 — Persistent save and preset management
+#### Phase 3: Persistent save and preset management
 
 - [x] Implement `0x19` with the verified user-slot ID (`0xA0`–`0xA2` on 1.3.0,
       not `7`–`9`). Accept a short `00 EE ...` acknowledgement and tolerate a
@@ -848,7 +849,7 @@ failed saves are visible rather than silently assumed).
 worked, and all three slots matched after the restore replug. The app enables
 Save only for recognized user presets after Apply.
 
-#### Phase 4 — Optional hardware features, one at a time
+#### Phase 4: Optional hardware features, one at a time
 
 Only after Phase 3 is solid, evaluate:
 
@@ -862,7 +863,7 @@ A. UAC read works (`0x20` returned `01`) but UAC writes are unverified and can
 remove the HID path; firmware OTA remains out of scope. Do not include them
 merely because a generic command exists in the FiiO bundle. [2][5][6][14][29]
 
-#### Phase 5 — Packaging and QA
+#### Phase 5: Packaging and QA
 
 - Publish as a static SPA over HTTPS (or document a loopback server). No
   Electron/native wrapper is required for Chrome/Edge.
@@ -883,7 +884,7 @@ merely because a generic command exists in the FiiO bundle. [2][5][6][14][29]
 
 | Option | Needed for TINY A? | Reason |
 |---|---|---|
-| Static HTTPS/localhost site with WebHID | **Yes — sufficient** | Direct USB HID control in the browser; no backend needed. |
+| Static HTTPS/localhost site with WebHID | **Yes, sufficient** | Direct USB HID control in the browser; no backend needed. |
 | Local HTTP bridge to a native USB HID helper | No, unless Safari/iOS must be supported | The browser cannot access HID on those platforms; a helper would need a USB HID stack, not BLE. |
 | noble/bleak BLE bridge | **No** | TINY A exposes no BLE GATT control channel. |
 | Electron/local desktop wrapper | Optional | Useful for offline assets/auto-permissions, but not required for protocol access. |
@@ -891,7 +892,7 @@ merely because a generic command exists in the FiiO bundle. [2][5][6][14][29]
 ## 8. Sources
 
 All external URLs were retrieved on 2026-12-27 unless noted. Source 29 is the
-internal live-test log for the target Mac, not a web URL.
+project live-validation record, not a web URL.
 
 1. FiiO Control web app entry page: <https://fiiocontrol.fiio.com/welcome>
 2. Current FiiO Control main bundle (SHA-256 `0c72eaeedbdaf13996626d3ce8b37e507509b2a8c3cdf1331e8ab6640c209de4`), and its 56 lazy chunks under `/static/js/`: <https://fiiocontrol.fiio.com/static/js/index-HneT3M3m.js>. The chunk with TINY/device-maintenance and UAC code is <https://fiiocontrol.fiio.com/static/js/device-reset-to-factory-BYdFNCKr.js>.
@@ -921,10 +922,10 @@ internal live-test log for the target Mac, not a web URL.
 26. MDN, "Secure contexts": <https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts>
 27. MrXXXie, "FIIO Control Web local" (independent local wrapper describing WebHID/Web Serial transport): <https://github.com/MrXXXie/fiio-control-web-local>
 28. `snowsky-tiny-a-oss` per-feature hardware verification logs (`save-flash.md`, `peq-bands.md`, `eq-switch.md`, `uac-led-mic.md`, `firmware-version.md`, `mic-capture-interface.md`, `hid-topology.md`): <https://github.com/w0palphotos/snowsky-tiny-a-oss/tree/main/docs/verify>
-29. Internal live validation log, target Mac, 2026-12-27 (Chrome 159, macOS 27.2.1, TINY A `2972:0147`, Chrome WebHID): [live-validation-2026-12-27.md](../../research-artifacts/live-validation-2026-12-27.md)
+29. Live validation record, reference TINY A unit, 2026-12-27 (Chrome 159, macOS 27.2.1, TINY A `2972:0147`, Chrome WebHID): [docs/live-validation.md](../live-validation.md) and raw observation log [live-validation-2026-12-27.md](../../research-artifacts/live-validation-2026-12-27.md)
 30. Save-verification pass, 2026-12-27: [native helper](../../tools/tinya_save_verify.py), [pre-test backup of User 1–3](../../backups/tiny-a-user-presets-2026-12-27.json), and [logs](../../backups/logs/) covering the test save, first replug, restore, and second replug.
 
-### Local provenance notes
+### Provenance notes
 
 - Raw site HTML, bundles, chunks, firmware files, compatibility JSON, and cloned
   repositories are preserved under `research-artifacts/` with the original

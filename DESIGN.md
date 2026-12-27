@@ -2,7 +2,7 @@
 
 ## Design Read
 
-Reading this as: a local WebHID instrument panel for one technically minded TINY A owner on desktop Chrome or Edge, in a printed bench-manual visual language, dial ENERGY 2 / RHYTHM 2 / MOTION 1.
+Reading this as: a local WebHID instrument panel for TINY A owners on desktop Chrome or Edge, in a printed bench-manual visual language, dial ENERGY 2 / RHYTHM 2 / MOTION 1.
 
 This is a working tool first. The welcome state explains the one action available, and the connected state is built around the decisions that change the dongle: which preset is being edited, what the predicted curve looks like, which values differ from the device, and whether the next step is Apply or Save.
 
@@ -38,7 +38,7 @@ Checked text pairs: ink on paper 15.29:1, body ink on paper 8.81:1, muted on pap
 ## Typography
 
 - Display and section headings: `"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif`. The bookish serif gives the app the voice of an audio manual and keeps headings from reading like a generated SaaS page.
-- Interface and body: `"Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif`. It is the existing face, readable at small sizes, and already present on the owner's Mac.
+- Interface and body: `"Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif`. The stack uses common system faces to stay readable at small sizes without a web font request.
 - Numbers, protocol values, and log data: `"SFMono-Regular", "Cascadia Mono", "Courier New", ui-monospace, monospace`. Tabular figures keep values aligned while editing.
 
 No uppercase, wide-tracked eyebrow labels. Labels use sentence case. The only accent text emphasis is a live editing state or a read-only warning, and both keep their literal words.
@@ -65,4 +65,4 @@ Hover, focus, and press color changes only. The only looping motion is the busy 
 
 ## Assets
 
-`web/public/tiny-a.png` is the real SNOWSKY TINY A product image already collected in `research-artifacts/github/clones/fiio-control-web-local/site/static/png/SNOWSKY TINY A-CSkvTAUF.png`. It is used on the welcome cover with intrinsic dimensions and high fetch priority. The wordmark is text only; no new logo, avatar, or illustration was invented.
+`web/public/tiny-a.png` is the real SNOWSKY TINY A product image from the official FiiO Control web client assets. It is used on the welcome cover with intrinsic dimensions and high fetch priority. The wordmark is text only; no new logo, avatar, or illustration was invented.

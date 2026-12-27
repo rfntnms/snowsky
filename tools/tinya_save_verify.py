@@ -5,8 +5,9 @@ This script is intentionally narrow: it talks to the dongle with hidapi,
 dumps the three user PEQ slots, and can perform the controlled save/replug
 verification and restore. It does not touch UAC, LED, or other settings.
 
-Run with the workspace Python (hidapi is bundled under
-research-artifacts/pylibs):
+Install hidapi into research-artifacts/pylibs first (see CONTRIBUTING.md):
+
+    python3 -m pip install --target research-artifacts/pylibs hidapi
 
     python3 tools/tinya_save_verify.py backup --out backups/tiny-a-presets.json
     python3 tools/tinya_save_verify.py prepare-test --preset 160 --band 0 --delta 0.1 --state-out backups/test-state.json
