@@ -36,7 +36,7 @@ Validated on the reference unit:
 - UAC status read and UAC 1.0/2.0 switching. UAC 1.0 re-enumerates the dongle as PID `0x0146`; UAC 2.0 returns it to `0x0147`. HID control remained available in both modes, and the app accepts both PIDs after a reconnect. Presets and volume were unchanged.
 - Save timing: the short save acknowledgement arrived after `0.048 s`, and no unsolicited HID report appeared during a 25-second listen. Exact flash commit time is not observable without removing power.
 - Preset naming: `0x30` accepts the preset ID followed by up to eight ASCII word characters. Readback matched, and a temporary name survived a physical replug. The app now renames user presets with readback.
-- JSON import and export: schema version `1` uses the exported `globalGain` and ten `bands` entries. Import validates the file and replaces only the draft; it does not write the dongle.
+- Preset import and export: schema version `1` JSON uses the exported `globalGain` and ten `bands` entries. **Import SquigLink** accepts parametric text with Peak, Low shelf, and High shelf filters, maps `Preamp` to global gain, and fills missing bands flat. The two import actions validate their own formats and replace only the draft; neither writes the dongle.
 - Chrome keyboard audit: tab order, modal focus trapping, Escape handling, focus restoration after async actions, and 200% zoom reflow were checked. Key text and control contrast pairs pass AA.
 - The device's working-copy context, reported as preset `10` after edits, is handled separately from the selected user-preset edit target.
 
@@ -129,13 +129,13 @@ These requirements guide changes to the protocol and controller modules. The det
 - [x] Keep the selected user preset as the edit target when the dongle reports working-copy preset `10`.
 - [x] Validate client-side audio ranges and keep factory presets read-only.
 
-### Phase 3: Persistent presets (save, naming, and JSON import/export complete)
+### Phase 3: Persistent presets (save, naming, and import/export complete)
 
 - [x] Save to user slots with the verified IDs.
 - [x] Readback after save, physical replug test, backup restore, and final verification of all three slots.
 - [x] Save button gated on Apply-first and a confirmation dialog.
 - [x] Tolerate short save acknowledgements. No unsolicited save notification appeared during a 25-second listen on `1.3.0`; longer or firmware-specific notifications still need testing.
-- [x] Import and export preset files in a documented JSON format. FiiO PEQ XML is optional.
+- [x] Import and export preset files. Tiny Control JSON is documented; SquigLink parametric text is imported. FiiO PEQ XML is optional.
 - [x] Custom preset naming after the name encoding and write path are verified on hardware.
 
 ### Phase 4: Optional hardware controls (volume and UAC complete)

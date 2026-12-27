@@ -203,11 +203,11 @@ The production build was checked in Chrome on the reference machine:
 - After an asynchronous reload closed its modal, focus returned to the Reload button after the operation finished.
 - The 200% zoom layout reflowed the action buttons into two columns without losing their labels.
 - Text and control pairs checked with the WCAG contrast formula: body text `16.26:1`, secondary text `9.36:1`, muted text `6.04:1`, focus accent `5.55:1`, field borders `3.85:1`, and white text on the accent `5.95:1`.
-- The JSON file chooser accepted a schema version 1 export. The app loaded ten imported bands and global gain `5.0` into the draft, showed the pending-changes state, and disabled Import while the draft was dirty. A separate draft edit was discarded through Reload's confirmation. No device write was sent by the import.
+- The **Import JSON** file chooser accepted a schema version 1 export. The app loaded ten imported bands and global gain `5.0` into the draft, showed the pending-changes state, and disabled both import buttons while the draft was dirty. A separate draft edit was discarded through Reload's confirmation. No device write was sent by the import.
 
 This was an accessibility-tree and code check, not a screenshot review. Edge, a physical phone viewport, and screen-reader output were not tested.
 
-## Final state after validation
+## Final state after the hardware validation passes
 
 - All three user presets and raw name bytes match the fresh pre-timing backup ([`backups/tiny-a-user-presets-2026-12-27-pre-timing.json`](../backups/tiny-a-user-presets-2026-12-27-pre-timing.json)), including User 3 global gain `−3.0 dB`. The backup was identical to the earlier pre-app-save backup.
 - Active preset: User 3 (`162`).
@@ -215,8 +215,14 @@ This was an accessibility-tree and code check, not a screenshot review. Edge, a 
 - UAC mode: 2.0 (PID `0x0147`, USB high speed).
 - Flash save `0x19` with the user-slot ID is verified and enabled in the app for recognized user presets, after Apply.
 - The app-driven Save click-through and the UAC 1.0/2.0 app round trip passed.
-- Preset rename and JSON import were verified in the app. No Revert to saved button was added because the dongle has no WebHID reload command.
+- Preset rename and JSON import were verified in the app; SquigLink text import is recorded below. No Revert to saved button was added because the dongle has no WebHID reload command.
 - Firmware: `1.3.0`.
+
+## SquigLink import check (client-only)
+
+The supplied `Tin Hifi C2 Filters.txt` file was selected with **Import SquigLink**. It contains a `Preamp` line and ten `PK` filters with CRLF line endings. The parser mapped the preamp to `−2.0 dB` global gain and the ten filter rows into the draft. The app showed band 1 at `+0.7 dB / 21 Hz`, global gain `−2.0`, and the pending-changes state. Both import buttons were disabled while the draft was dirty. Reload's confirmation discarded the draft. No device write was sent.
+
+At connect the device was on User 3 and read firmware `1.3.0`, UAC 2.0, volume `50`, and global gain `−2.0 dB`. Those values differ from the earlier hardware-validation final state and were left unchanged. The read-only [state check](../backups/logs/32-squiglink-import-state-check.log) confirms it. Unit tests cover the exact file, shelf mapping, disabled filters, filler bands, and rejection paths.
 
 ## What is still unverified
 

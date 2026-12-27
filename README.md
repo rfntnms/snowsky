@@ -2,7 +2,7 @@
 
 Tiny Control is a local WebHID control panel for the SNOWSKY TINY A USB DAC and headphone amplifier. It runs in desktop Chrome or Edge and talks to the dongle directly over USB HID. There is no backend, account, or cloud service.
 
-The app reads firmware, preset names, the 10-band parametric EQ, global gain, hardware volume, and UAC mode. It edits User 1 to User 3, applies changes with readback, saves them to flash, renames user presets, imports and exports JSON snapshots, draws a predicted frequency-response curve, and logs raw HID frames.
+The app reads firmware, preset names, the 10-band parametric EQ, global gain, hardware volume, and UAC mode. It edits User 1 to User 3, applies changes with readback, saves them to flash, renames user presets, imports Tiny Control JSON and SquigLink text, exports JSON snapshots, draws a predicted frequency-response curve, and logs raw HID frames.
 
 **Status:** v0.1. The app has been validated on a reference TINY A running firmware 1.3.0 on macOS with Chrome. Other firmware versions, operating systems, and browsers still need testing. See the [validation record](docs/live-validation.md).
 
@@ -45,7 +45,7 @@ The full walkthrough is in the [user guide](docs/usage.md). The main flow is:
 
 Factory presets, Close EQ, and unrecognized presets are read-only. Save stays disabled until the current edits have been applied.
 
-Use **Rename preset** to change a user preset name. **Import JSON** loads a Tiny Control export into the draft for review; it does not write the dongle until you apply the changes.
+Use **Rename preset** to change a user preset name. **Import JSON** loads a Tiny Control export, and **Import SquigLink** loads SquigLink parametric text. Both fill only the draft for review and do not write the dongle until you apply the changes.
 
 ## Tests and build
 
@@ -68,9 +68,9 @@ The [roadmap](docs/plan.md#6-open-work) lists open tasks, including hardware val
 - Only User 1, User 2, and User 3 are editable. Factory presets, Close EQ, and unrecognized presets are read-only.
 - Save is available only after Apply, so flash receives the state that was just read back.
 - Applied RAM changes survive preset switches. Replug the dongle to discard applied changes that were not saved. **Reload** only discards the draft and reads the current RAM state.
-- JSON import validates the file and changes only the draft. It does not write or save the dongle.
+- **Import JSON** and **Import SquigLink** validate their formats and change only the draft. Neither writes or saves the dongle.
 - UAC switching is verified on firmware 1.3.0. It re-enumerates the dongle and interrupts audio: UAC 1.0 appears as PID `0x0146`, and UAC 2.0 returns to `0x0147`. Reconnect after switching; other firmware versions still need testing. See [Limits and safety](docs/usage.md#limits-and-safety).
-- Firmware updates, factory reset, LED control, channel balance, and preset renaming are not implemented.
+- Firmware updates, factory reset, LED control, and channel balance are not implemented.
 - The dongle accepts HID writes from any page or process you grant access to. Only run the app from a trusted local origin and only grant device access to code you trust.
 
 ## Documentation

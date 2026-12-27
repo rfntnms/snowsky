@@ -39,10 +39,10 @@ Open <http://127.0.0.1:4173/>.
 4. Click **Apply changes** to write the changed bands and global gain to the dongle's RAM. Tiny Control reads the values back and reports a mismatch if the device did not accept them.
 5. Click **Save to flash** to store the applied state in the selected user preset. The button is disabled while edits are pending, so apply first. After saving, wait a few seconds and replug the dongle to confirm the preset survived.
 6. Select a user preset and click **Rename preset** to change its name. Only letters, digits, and underscores are kept, up to 8 characters. The app writes the name directly to the dongle and reads it back.
-7. Click **Import JSON** to load bands and global gain from a Tiny Control export into the draft. The button is available when there are no pending draft edits. Review the values, then click **Apply changes**. Import does not write the dongle.
+7. Click **Import JSON** for a Tiny Control export or **Import SquigLink** for SquigLink parametric text. Both load bands and global gain into the draft and are available when there are no pending draft edits. Review the values, then click **Apply changes**. Neither writes the dongle.
 8. Move the **Volume** slider and click **Set volume** to change hardware volume from 0 to 60. The app reads the value back after each change.
 9. UAC mode is shown in the same panel. Tiny Control reads the current mode and can switch it after you confirm. Switching re-enumerates the dongle and interrupts audio; reconnect after the new USB PID appears. See [Limits and safety](#limits-and-safety).
-10. Click **Export JSON** to download a schema version 1 snapshot of the current device state, including firmware, preset, bands, global gain, volume, UAC version, and preset names. See [Preset JSON files](#preset-json-files).
+10. Click **Export JSON** to download a schema version 1 snapshot of the current device state, including firmware, preset, bands, global gain, volume, UAC version, and preset names. See [Preset files](#preset-files).
 11. Open **HID log** at the bottom of the page to inspect every frame sent and received in the session. **Copy log** copies the log for a problem report.
 
 Selecting another preset, clicking **Reload**, or disconnecting with unsaved edits opens a confirmation dialog. Confirming discards the draft. The app then switches the preset, reloads the device state, or closes the connection.
@@ -53,14 +53,16 @@ Selecting another preset, clicking **Reload**, or disconnecting with unsaved edi
 - Save requires Apply first. The button stays disabled while the draft has unsaved changes, so flash receives the state that was just read back.
 - Applied RAM changes survive user and factory preset switches. **Reload** discards only draft edits and reads the current RAM state; replug the dongle to discard applied changes that were not saved.
 - Preset names use up to eight ASCII letters, digits, or underscores. Existing stored names may contain other characters from other apps, but a rename through this app normalizes the name to that set.
-- Import validates the file and replaces only the draft. It does not write or save the dongle, and it is disabled while the draft has unsaved edits.
+- **Import JSON** and **Import SquigLink** validate their formats and replace only the draft. Neither writes or saves the dongle, and both are disabled while the draft has unsaved edits.
 - UAC switching is verified on TINY A firmware `1.3.0`. UAC 1.0 appears as USB PID `0x0146`, and UAC 2.0 returns to `0x0147`. The HID control channel remained available in both modes on the reference unit, but audio pauses and the app disconnects during the switch, so reconnect after the new PID appears. If the dongle does not come back, replug it. If control still fails, restore UAC 2.0 from the FiiO Android app. The app requires you to check the confirmation box before it sends the switch. Other firmware versions have not been tested.
 - The HID control channel has no authentication. Any page or local process that can open the HID interface, or any WebHID page you grant access to, can rewrite the PEQ. Treat the dongle as a trusted local USB peripheral and only run code you trust.
 - The app does not update firmware, reset to factory settings, or control LEDs or channel balance.
 
-## Preset JSON files
+## Preset files
 
-**Export JSON** downloads the current state with schema version `1`. **Import JSON** accepts only a file whose `app` field is `"Tiny Control"`. Older exports without `schemaVersion` are treated as version `1`. The required fields are:
+### Tiny Control JSON
+
+**Export JSON** downloads the current state with schema version `1`. **Import JSON** accepts a JSON file only when its `app` field is `"Tiny Control"`. Older exports without `schemaVersion` are treated as version `1`. The required fields are:
 
 | Field | Rule |
 | --- | --- |
@@ -96,6 +98,32 @@ The export also contains `exportedAt`, device information, firmware, preset IDs 
 }
 ```
 
+### SquigLink text files
+
+**Import SquigLink** accepts the parametric filter text used by SquigLink, AutoEq, and Equalizer APO. The `Preamp:` line becomes global gain, rounded to 0.1 dB. An example is:
+
+```text
+Preamp: -1.9803 dB
+Filter 1: ON PK Fc 21 Hz Gain 0.7 dB Q 5.4
+Filter 2: ON PK Fc 98 Hz Gain -2.4 dB Q 0.5
+Filter 3: ON PK Fc 160 Hz Gain -0.9 dB Q 2.8
+Filter 4: ON PK Fc 530 Hz Gain 2.2 dB Q 0.7
+Filter 5: ON PK Fc 5500 Hz Gain -2.9 dB Q 4.8
+Filter 6: ON PK Fc 7000 Hz Gain 5.8 dB Q 2.9
+Filter 7: ON PK Fc 7100 Hz Gain -3.1 dB Q 0.4
+Filter 8: ON PK Fc 9100 Hz Gain -5.6 dB Q 6.2
+Filter 9: ON PK Fc 13000 Hz Gain -7.5 dB Q 6.8
+Filter 10: ON PK Fc 15000 Hz Gain 3.7 dB Q 3.8
+```
+
+- `PK`, `PEAK`, `MODAL`, and `PEQ` map to Peak. `LS`, `LSC`, and `LSQ` map to Low shelf. `HS`, `HSC`, and `HSQ` map to High shelf. Other filter types are rejected.
+- `OFF` filters are skipped. Missing band positions are filled with flat Peak bands at 31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, and 16000 Hz.
+- If Q is omitted, Peak filters default to 1.41 and shelf filters to 0.71. If Preamp is omitted, global gain starts at 0 dB.
+- A file with more enabled filters than the device has bands is rejected. Values outside the app's ranges are rejected.
+- Only `Preamp`, `Filter`, blank lines, and `#` comments are accepted. `GraphicEQ` text and unsupported filter types are not imported.
+
+Import fills the draft only. Review the bands and global gain, then click **Apply changes** to write the dongle.
+
 ## Troubleshooting
 
 **The device list looks empty or Connect is disabled.** Click inside the device list to select the TINY A row. On macOS, the WebHID chooser can look empty to accessibility tools until it is clicked; FiiO's official chooser behaved the same way.
@@ -108,7 +136,9 @@ The export also contains `exportedAt`, device information, firmware, preset IDs 
 
 **Applied changes still show after switching presets.** Preset switches do not reload the saved preset. Replug the dongle to load the saved state, or save the current state to flash first.
 
-**Import JSON is disabled.** Select User 1, User 2, or User 3. Apply or discard the current draft edits before importing another file.
+**Import JSON or Import SquigLink is disabled.** Select User 1, User 2, or User 3. Apply or discard the current draft edits before importing another file.
+
+**A SquigLink file is rejected.** Check the error line. The importer accepts Peak, Low shelf, and High shelf filters from the parametric text format. It does not accept `GraphicEQ` text, other filter types, or more filters than the device has bands.
 
 **A rename removes punctuation.** The app accepts only ASCII letters, digits, and underscores for preset names. Stored names from other apps can still be displayed with other characters.
 

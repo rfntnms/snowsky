@@ -363,7 +363,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function parsePresetFile(text: string, bandCount: number): EqDraft {
   let raw: unknown;
   try {
-    raw = JSON.parse(text);
+    raw = JSON.parse(text.replace(/^\uFEFF/, ""));
   } catch {
     throw new Error("The selected file is not valid JSON.");
   }
@@ -415,6 +415,121 @@ export function parsePresetFile(text: string, bandCount: number): EqDraft {
     }
   });
   return { bands, globalGain: Math.round(raw.globalGain * 10) / 10 };
+}
+
+const SQUIGLINK_NUMBER = String.raw`[+-]?(?:\d+(?:\.\d*)?|\.\d+)`;
+const SQUIGLINK_PREAMP = new RegExp(
+  String.raw`^Preamp\s*:\s*(${SQUIGLINK_NUMBER})\s*dB$`,
+  "i",
+);
+const SQUIGLINK_FILTER = new RegExp(
+  String.raw`^Filter\s+(\d+)\s*:\s*(ON|OFF)\s+([A-Z]+)\s+Fc\s+(${SQUIGLINK_NUMBER})\s+Hz\s+Gain\s+(${SQUIGLINK_NUMBER})\s+dB(?:\s+Q\s+(${SQUIGLINK_NUMBER}))?$`,
+  "i",
+);
+const SQUIGLINK_FILTER_TYPES: Record<string, FilterType> = {
+  PK: 0,
+  PEQ: 0,
+  PEAK: 0,
+  MODAL: 0,
+  LS: 1,
+  LSC: 1,
+  LSQ: 1,
+  HS: 2,
+  HSC: 2,
+  HSQ: 2,
+};
+const SQUIGLINK_DEFAULT_FREQUENCIES = [
+  31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000,
+];
+
+function squiglinkEmptyBand(position: number): EqBand {
+  return {
+    position,
+    gain: 0,
+    frequency: SQUIGLINK_DEFAULT_FREQUENCIES[position] ?? 1000,
+    qValue: 1.41,
+    filterType: 0,
+  };
+}
+
+export function parseSquiglinkText(text: string, bandCount: number): EqDraft {
+  const normalized = text.replace(/^\uFEFF/, "").trim();
+  if (normalized.length === 0) {
+    throw new Error("The selected file is empty.");
+  }
+  const bands: Array<EqBand | undefined> = Array.from({ length: bandCount });
+  const seenPositions = new Set<number>();
+  let globalGain: number | undefined;
+  let enabledFilters = 0;
+
+  for (const [lineIndex, rawLine] of normalized.split(/\r?\n/).entries()) {
+    const line = rawLine.trim();
+    if (line.length === 0 || line.startsWith("#")) continue;
+
+    const preamp = line.match(SQUIGLINK_PREAMP);
+    if (preamp) {
+      if (globalGain !== undefined) {
+        throw new Error("The file has more than one Preamp line.");
+      }
+      const value = Number(preamp[1]);
+      if (!Number.isFinite(value) || value < GAIN_MIN || value > GAIN_MAX) {
+        throw new Error(`Preamp must be between ${GAIN_MIN} and ${GAIN_MAX} dB.`);
+      }
+      globalGain = Math.round(value * 10) / 10;
+      continue;
+    }
+
+    const filter = line.match(SQUIGLINK_FILTER);
+    if (!filter) {
+      throw new Error(`Line ${lineIndex + 1} is not a SquigLink Preamp or Filter line.`);
+    }
+    const [, numberText, state, typeText, frequencyText, gainText, qText] = filter;
+    const position = Number(numberText) - 1;
+    if (!Number.isInteger(position) || position < 0 || position >= bandCount) {
+      throw new Error(`Filter ${numberText} is outside the ${bandCount} bands supported by this device.`);
+    }
+    if (seenPositions.has(position)) {
+      throw new Error(`Filter ${numberText} appears more than once.`);
+    }
+    seenPositions.add(position);
+    if (state.toUpperCase() === "OFF") continue;
+
+    const filterType = SQUIGLINK_FILTER_TYPES[typeText.toUpperCase()];
+    if (filterType === undefined) {
+      throw new Error(`Filter ${numberText} uses unsupported type ${typeText}.`);
+    }
+    const frequency = Number(frequencyText);
+    const gain = Number(gainText);
+    const qValue = qText
+      ? Number(qText)
+      : filterType === 0
+        ? 1.41
+        : 0.71;
+    try {
+      bands[position] = normalizeBand({
+        position,
+        gain,
+        frequency,
+        qValue,
+        filterType,
+      });
+      enabledFilters += 1;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(`Filter ${numberText}: ${message}.`);
+    }
+  }
+
+  if (enabledFilters === 0) {
+    throw new Error("The file contains no enabled filters.");
+  }
+  return {
+    bands: Array.from(
+      { length: bandCount },
+      (_, position) => bands[position] ?? squiglinkEmptyBand(position),
+    ),
+    globalGain: globalGain ?? 0,
+  };
 }
 
 export function filterLabel(value: FilterType): string {

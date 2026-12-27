@@ -90,7 +90,8 @@ export default function App() {
   const [modal, setModal] = useState<ModalState>(null);
   const [uacAcknowledged, setUacAcknowledged] = useState(false);
   const [activeBand, setActiveBand] = useState(0);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const jsonFileInputRef = useRef<HTMLInputElement>(null);
+  const squiglinkFileInputRef = useRef<HTMLInputElement>(null);
   const presetNameInputId = useId();
   const presetNameHintId = useId();
 
@@ -641,7 +642,7 @@ export default function App() {
                     <button
                       type="button"
                       className="button small ghost"
-                      onClick={() => fileInputRef.current?.click()}
+                      onClick={() => jsonFileInputRef.current?.click()}
                       disabled={!canEdit || dirty || busy !== null}
                       title={
                         dirty
@@ -650,6 +651,19 @@ export default function App() {
                       }
                     >
                       Import JSON
+                    </button>
+                    <button
+                      type="button"
+                      className="button small ghost"
+                      onClick={() => squiglinkFileInputRef.current?.click()}
+                      disabled={!canEdit || dirty || busy !== null}
+                      title={
+                        dirty
+                          ? "Apply or discard your current edits before importing."
+                          : "Load a SquigLink parametric filter text file into the draft."
+                      }
+                    >
+                      Import SquigLink
                     </button>
                     <button
                       type="button"
@@ -692,14 +706,25 @@ export default function App() {
                   </div>
                 </div>
                 <input
-                  ref={fileInputRef}
+                  ref={jsonFileInputRef}
                   type="file"
                   accept="application/json,.json"
                   hidden
                   onChange={(event) => {
                     const file = event.target.files?.[0];
                     event.target.value = "";
-                    if (file) void importPresetFile(file);
+                    if (file) void importPresetFile(file, "json");
+                  }}
+                />
+                <input
+                  ref={squiglinkFileInputRef}
+                  type="file"
+                  accept="text/plain,.txt"
+                  hidden
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = "";
+                    if (file) void importPresetFile(file, "squiglink");
                   }}
                 />
 

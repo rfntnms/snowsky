@@ -17,6 +17,7 @@ import {
   firmwareLabel,
   isTinyAProductId,
   parsePresetFile,
+  parseSquiglinkText,
   presetKind,
   presetLabel,
   sanitizePresetNameBytes,
@@ -189,5 +190,81 @@ describe("preset JSON import", () => {
     expect(() => parsePresetFile(JSON.stringify(badGain), 2)).toThrow(
       "Band 1",
     );
+  });
+});
+
+describe("SquigLink text import", () => {
+  const file = [
+    "Preamp: -1.9803 dB",
+    "Filter 1: ON PK Fc 21 Hz Gain 0.7 dB Q 5.4",
+    "Filter 2: ON PK Fc 98 Hz Gain -2.4 dB Q 0.5",
+    "Filter 3: ON PK Fc 160 Hz Gain -0.9 dB Q 2.8",
+    "Filter 4: ON PK Fc 530 Hz Gain 2.2 dB Q 0.7",
+    "Filter 5: ON PK Fc 5500 Hz Gain -2.9 dB Q 4.8",
+    "Filter 6: ON PK Fc 7000 Hz Gain 5.8 dB Q 2.9",
+    "Filter 7: ON PK Fc 7100 Hz Gain -3.1 dB Q 0.4",
+    "Filter 8: ON PK Fc 9100 Hz Gain -5.6 dB Q 6.2",
+    "Filter 9: ON PK Fc 13000 Hz Gain -7.5 dB Q 6.8",
+    "Filter 10: ON PK Fc 15000 Hz Gain 3.7 dB Q 3.8",
+  ].join("\r\n") + "\r\n";
+
+  it("parses the SquigLink C2 filter file", () => {
+    const draft = parseSquiglinkText(file, 10);
+    expect(draft.globalGain).toBe(-2);
+    expect(draft.bands).toEqual([
+      { position: 0, gain: 0.7, frequency: 21, qValue: 5.4, filterType: 0 },
+      { position: 1, gain: -2.4, frequency: 98, qValue: 0.5, filterType: 0 },
+      { position: 2, gain: -0.9, frequency: 160, qValue: 2.8, filterType: 0 },
+      { position: 3, gain: 2.2, frequency: 530, qValue: 0.7, filterType: 0 },
+      { position: 4, gain: -2.9, frequency: 5500, qValue: 4.8, filterType: 0 },
+      { position: 5, gain: 5.8, frequency: 7000, qValue: 2.9, filterType: 0 },
+      { position: 6, gain: -3.1, frequency: 7100, qValue: 0.4, filterType: 0 },
+      { position: 7, gain: -5.6, frequency: 9100, qValue: 6.2, filterType: 0 },
+      { position: 8, gain: -7.5, frequency: 13000, qValue: 6.8, filterType: 0 },
+      { position: 9, gain: 3.7, frequency: 15000, qValue: 3.8, filterType: 0 },
+    ]);
+  });
+
+  it("maps shelf filters and fills unused bands flat", () => {
+    const text = [
+      "Preamp: 1.2 dB",
+      "Filter 1: OFF PK Fc 100 Hz Gain 3 dB Q 1",
+      "Filter 2: ON LSC Fc 105 Hz Gain 3.3 dB Q 0.7",
+      "Filter 3: ON HSC Fc 10000 Hz Gain -4.5 dB",
+      "Filter 4: ON PEAK Fc 1788 Hz Gain -3 dB Q 0.66",
+    ].join("\n");
+    expect(parseSquiglinkText(text, 4)).toEqual({
+      globalGain: 1.2,
+      bands: [
+        { position: 0, gain: 0, frequency: 31, qValue: 1.41, filterType: 0 },
+        { position: 1, gain: 3.3, frequency: 105, qValue: 0.7, filterType: 1 },
+        { position: 2, gain: -4.5, frequency: 10000, qValue: 0.71, filterType: 2 },
+        { position: 3, gain: -3, frequency: 1788, qValue: 0.66, filterType: 0 },
+      ],
+    });
+  });
+
+  it("rejects unsupported types and too many filters", () => {
+    expect(() =>
+      parseSquiglinkText("Filter 1: ON LP Fc 100 Hz Gain 0 dB Q 0.7", 10),
+    ).toThrow("unsupported type LP");
+    const tooMany = Array.from(
+      { length: 11 },
+      (_, index) =>
+        `Filter ${index + 1}: ON PK Fc ${100 * (index + 1)} Hz Gain 0 dB Q 1`,
+    ).join("\n");
+    expect(() => parseSquiglinkText(tooMany, 10)).toThrow(
+      "outside the 10 bands",
+    );
+  });
+
+  it("rejects empty and malformed files", () => {
+    expect(() => parseSquiglinkText("", 10)).toThrow("empty");
+    expect(() =>
+      parseSquiglinkText("Filter 1: ON PK Fc 100 Hz Gain 0 dB Q 1", 10),
+    ).not.toThrow();
+    expect(() =>
+      parseSquiglinkText("Not a filter line", 10),
+    ).toThrow("Line 1");
   });
 });

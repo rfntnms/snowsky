@@ -22,7 +22,7 @@ This matrix lists the checks needed before claiming support for another TINY A f
 | Save `0x19`, physical replug, restore | Pass in native and app-driven tests | Pending | Pending |
 | UAC 1.0/2.0 switch and reconnect | Pass: PID `0x0146` or `0x0147`; HID remains available | Pending | Pending |
 | Preset name `0x30` | Pass: preset ID plus up to eight ASCII word characters; persisted across replug | Pending; record any length or character limits | Pending; record any length or character limits |
-| JSON import/export | Pass in Chrome; schema v1 import changes only the draft | Same client code; verify again on the host browser | Same client code; verify again on the host browser |
+| JSON and SquigLink import/export | Pass in Chrome; JSON and SquigLink imports change only the draft | Same client code; verify again on the host browser | Same client code; verify again on the host browser |
 | Save notifications | No unsolicited report within 25 seconds; short ACK observed. Exact flash commit time is not observable without removing power. | Pending | Pending |
 | Applied RAM edits survive preset switches | Observed: user and factory switching plus `0x1B` kept the applied edit. Replug loads the saved preset. | Pending | Pending |
 | Balance, microphone, and LED writes | Not verified; do not expose as working | Pending | Pending |

@@ -5,6 +5,7 @@ import {
   formatGain,
   isUserPresetId,
   parsePresetFile,
+  parseSquiglinkText,
   presetLabel,
   presetKind,
   sanitizePresetNameInput,
@@ -414,7 +415,7 @@ export function useTinyDevice() {
   }, []);
 
   const importPresetFile = useCallback(
-    async (file: File) => {
+    async (file: File, format: "json" | "squiglink") => {
       if (!snapshot) return;
       if (editTargetId === null) {
         setError("Select User 1, User 2, or User 3 before importing a preset.");
@@ -429,7 +430,10 @@ export function useTinyDevice() {
       }
       if (!controllerRef.current?.isConnected) return;
       try {
-        const imported = parsePresetFile(text, snapshot.eqCount);
+        const imported =
+          format === "json"
+            ? parsePresetFile(text, snapshot.eqCount)
+            : parseSquiglinkText(text, snapshot.eqCount);
         setDraft(imported);
         setDirty(true);
         setError(null);
