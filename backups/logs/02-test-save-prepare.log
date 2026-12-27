@@ -1,0 +1,16 @@
+Connected: FIIO SNOWSKY TINY A (path b'DevSrvsID:4295420759')
+Preset 160 name='TINC2,' globalGain=+7.0 dB
+  band 01: gain=+3.7 freq=15000 Hz Q=3.81 type=0
+  band 02: gain=+0.7 freq=21 Hz Q=5.41 type=0
+  band 03: gain=-2.4 freq=98 Hz Q=0.49 type=0
+  band 04: gain=-7.5 freq=13000 Hz Q=6.82 type=0
+  band 05: gain=+5.8 freq=7000 Hz Q=2.90 type=0
+  band 06: gain=-0.9 freq=160 Hz Q=2.80 type=0
+  band 07: gain=+2.2 freq=530 Hz Q=0.70 type=0
+  band 08: gain=-2.9 freq=5500 Hz Q=4.81 type=0
+  band 09: gain=-3.1 freq=7100 Hz Q=0.40 type=0
+  band 10: gain=-5.6 freq=9100 Hz Q=6.22 type=0
+Test change: band 1 gain +3.7 -> +3.8 dB; readback {'position': 0, 'gain': 3.8, 'frequency': 15000, 'qValue': 3.82, 'filterType': 0}
+Save response: ack={'direction': 'ack', 'command': None, 'payload': '01eb0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000', 'raw': '00ee01eb0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000', 'short_ack': True} unsolicited=0
+Wrote backups/tiny-a-save-test-state.json
+NEXT: physically unplug and replug the TINY A, then run verify-test --state backups/tiny-a-save-test-state.json

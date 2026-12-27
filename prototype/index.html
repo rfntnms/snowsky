@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SnowSky Tiny A WebHID Probe</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: #101318;
+        color: #e8edf4;
+      }
+      body {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 32px 20px 64px;
+      }
+      h1 { margin: 0 0 6px; font-size: 28px; }
+      p { color: #a8b3c2; line-height: 1.5; }
+      button {
+        border: 1px solid #3b4758;
+        background: #1d2632;
+        color: #e8edf4;
+        border-radius: 8px;
+        padding: 9px 14px;
+        font-weight: 650;
+        cursor: pointer;
+      }
+      button.primary { background: #2d6cdf; border-color: #4d84e8; }
+      button:disabled { opacity: 0.45; cursor: not-allowed; }
+      .row { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
+      .card {
+        background: #171c24;
+        border: 1px solid #2b3442;
+        border-radius: 12px;
+        padding: 16px;
+        margin: 16px 0;
+      }
+      pre {
+        margin: 0;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        color: #c7d3e4;
+      }
+      .pill {
+        display: inline-block;
+        border-radius: 999px;
+        padding: 3px 9px;
+        background: #233247;
+        color: #b9d2ff;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .ok { color: #7ee2a8; }
+      .bad { color: #ff9a9a; }
+      #status { font-weight: 700; }
+    </style>
+  </head>
+  <body>
+    <h1>SnowSky Tiny A <span class="pill">WebHID probe</span></h1>
+    <p>
+      Local diagnostic page. It talks to the Tiny A's FIIO USB HID interface
+      through Chrome WebHID. The read buttons do not save anything; the preset
+      switch is an explicit, reversible write used to validate the protocol.
+    </p>
+
+    <div class="row">
+      <button id="connect" class="primary">Connect Tiny A</button>
+      <button id="read" disabled>Read device state</button>
+      <button id="clear">Clear log</button>
+    </div>
+
+    <div class="card">
+      <div id="status">Not connected</div>
+      <pre id="device"></pre>
+    </div>
+
+    <div class="card">
+      <div class="row" style="margin: 0">
+        <label for="presetInput" style="align-self: center">Set active preset ID</label>
+        <input
+          id="presetInput"
+          type="text"
+          inputmode="numeric"
+          pattern="[0-9]+"
+          value="0"
+          style="width: 90px; padding: 8px; border-radius: 8px; border: 1px solid #3b4758; background: #101318; color: #e8edf4"
+        />
+        <button id="setPreset">Switch preset</button>
+      </div>
+      <p style="margin: 10px 0 0; font-size: 13px">
+        Known values: 0–6 factory presets (0 Jazz, 1 Pop, 2 Rock, 3 Dance,
+        4 R&amp;B, 5 Classic, 6 Hip-Pop), 160/161/162 user presets on this
+        firmware, 240 Close EQ.
+      </p>
+    </div>
+
+    <div class="card">
+      <pre id="log">Ready.</pre>
+    </div>
+
+    <script>
+      const VENDOR_ID = 0x2972;
+      const PRODUCT_ID = 0x0147;
+      const REPORT_ID = 7;
+      const PAYLOAD_LENGTH = 63;
+      const FILTERS = [{ vendorId: VENDOR_ID, productId: PRODUCT_ID }];
+
+      const CRC_TABLE = new Uint8Array([
+        0, 94, 188, 226, 97, 63, 221, 131, 194, 156, 126, 32, 163, 253, 31, 65,
+        157, 195, 33, 127, 252, 162, 64, 30, 95, 1, 227, 189, 62, 96, 130, 220,
+        35, 125, 159, 193, 66, 28, 254, 160, 225, 191, 93, 3, 128, 222, 60, 98,
+        190, 224, 2, 92, 223, 129, 99, 61, 124, 34, 192, 158, 29, 67, 161, 255,
+        70, 24, 250, 164, 39, 121, 155, 197, 132, 218, 56, 102, 229, 187, 89, 7,
+        219, 133, 103, 57, 186, 228, 6, 88, 25, 71, 165, 251, 120, 38, 196, 154,
+        101, 59, 217, 135, 4, 90, 184, 230, 167, 249, 27, 69, 198, 152, 122, 36,
+        248, 166, 68, 26, 153, 199, 37, 123, 58, 100, 134, 216, 91, 5, 231, 185,
+        140, 210, 48, 110, 237, 179, 81, 15, 78, 16, 242, 172, 47, 113, 147, 205,
+        17, 79, 173, 243, 112, 46, 204, 146, 211, 141, 111, 49, 178, 236, 14, 80,
+        175, 241, 19, 77, 206, 144, 114, 44, 109, 51, 209, 143, 12, 82, 176, 238,
+        50, 108, 142, 208, 83, 13, 239, 177, 240, 174, 76, 18, 145, 207, 45, 115,
+        202, 148, 118, 40, 171, 245, 23, 73, 8, 86, 180, 234, 105, 55, 213, 139,
+        87, 9, 235, 181, 54, 104, 138, 212, 149, 203, 41, 119, 244, 170, 72, 22,
+        233, 183, 85, 11, 136, 214, 52, 106, 43, 117, 151, 201, 74, 20, 246, 168,
+        116, 42, 200, 150, 21, 75, 169, 247, 182, 232, 10, 84, 215, 137, 107, 53,
+      ]);
+
+      const statusEl = document.getElementById("status");
+      const deviceEl = document.getElementById("device");
+      const logEl = document.getElementById("log");
+      const connectBtn = document.getElementById("connect");
+      const readBtn = document.getElementById("read");
+      const clearBtn = document.getElementById("clear");
+      const presetInput = document.getElementById("presetInput");
+      const setPresetBtn = document.getElementById("setPreset");
+
+      let device = null;
+      let sequence = 0;
+      const pending = new Map();
+      const logLines = [];
+
+      function hex(bytes) {
+        return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join(" ");
+      }
+
+      function crc8(bytes) {
+        let crc = 0;
+        for (const byte of bytes) crc = CRC_TABLE[(crc ^ byte) & 0xff];
+        return crc;
+      }
+
+      function frame(head, start, command, payload = [], seq = sequence++) {
+        const body = [head, start, (seq >> 8) & 0xff, seq & 0xff, command, payload.length, ...payload];
+        return [...body, crc8(body), 0xee];
+      }
+
+      function padReport(bytes) {
+        if (bytes.length > PAYLOAD_LENGTH) throw new Error(`Report too long: ${bytes.length}`);
+        return new Uint8Array([...bytes, ...new Array(PAYLOAD_LENGTH - bytes.length).fill(0)]);
+      }
+
+      function log(message) {
+        const stamp = new Date().toLocaleTimeString();
+        for (const line of String(message).split("\n")) logLines.push(`[${stamp}] ${line}`);
+        logEl.textContent = logLines.slice(-180).join("\n");
+      }
+
+      function parseFrame(data) {
+        const bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+        const isGetReply = bytes[0] === 0xbb && bytes[1] === 0x0b;
+        const isSetAck = bytes[0] === 0xaa && bytes[1] === 0x0a;
+        if (bytes.length < 8 || (!isGetReply && !isSetAck)) return null;
+        const length = bytes[5];
+        if (bytes.length < 7 + length) return null;
+        const expected = crc8(bytes.subarray(0, 6 + length));
+        const next = bytes[6 + length];
+        const afterNext = bytes[7 + length];
+        const framing =
+          next === expected && afterNext === 0xee
+            ? "crc+stop"
+            : next === 0xee
+              ? "stop-only"
+              : "unusual-tail";
+        return {
+          seq: (bytes[2] << 8) | bytes[3],
+          command: bytes[4],
+          payload: bytes.slice(6, 6 + length),
+          checksumOk: next === expected,
+          trailerOk: afterNext === 0xee,
+          framing,
+          raw: bytes,
+        };
+      }
+
+      function describeDevice(d) {
+        const lines = [
+          `name:        ${d.productName}`,
+          `vendorId:    0x${d.vendorId.toString(16)} (${d.vendorId})`,
+          `productId:   0x${d.productId.toString(16)} (${d.productId})`,
+          `opened:      ${d.opened}`,
+          "",
+          "collections:",
+        ];
+        for (const collection of d.collections || []) {
+          lines.push(`  usagePage 0x${collection.usagePage.toString(16)}, usage 0x${collection.usage.toString(16)}`);
+          for (const report of collection.inputReports || []) {
+            lines.push(`    input  reportId=${report.reportId}, items=${report.items.length}`);
+          }
+          for (const report of collection.outputReports || []) {
+            lines.push(`    output reportId=${report.reportId}, items=${report.items.length}`);
+          }
+        }
+        return lines.join("\n");
+      }
+
+      function onInputReport(event) {
+        const bytes = new Uint8Array(event.data.buffer, event.data.byteOffset, event.data.byteLength);
+        log(`<- input report id=${event.reportId} len=${bytes.length}\n   ${hex(bytes)}`);
+        const parsed = parseFrame(event.data);
+        if (!parsed) return;
+        // FiiO devices do not echo the request sequence in their replies; the
+        // reply sequence is a device-side counter. Match on the command byte,
+        // as the official web app does, and keep one request in flight.
+        const key = parsed.command;
+        const waiter = pending.get(key);
+        if (waiter) {
+          clearTimeout(waiter.timer);
+          pending.delete(key);
+          waiter.resolve(parsed);
+        }
+      }
+
+      async function attach(d) {
+        if (device && device !== d) {
+          device.removeEventListener("inputreport", onInputReport);
+        }
+        device = d;
+        if (!d.opened) await d.open();
+        d.addEventListener("inputreport", onInputReport);
+        statusEl.textContent = "Connected";
+        statusEl.className = "ok";
+        readBtn.disabled = false;
+        deviceEl.textContent = describeDevice(d);
+        log(`Connected to ${d.productName}`);
+      }
+
+      async function connect() {
+        if (!navigator.hid) {
+          statusEl.textContent = "WebHID is not available in this browser";
+          statusEl.className = "bad";
+          return;
+        }
+        try {
+          const devices = await navigator.hid.requestDevice({ filters: FILTERS });
+          if (!devices.length) {
+            log("No device selected.");
+            return;
+          }
+          await attach(devices[0]);
+        } catch (error) {
+          statusEl.textContent = "Connection failed";
+          statusEl.className = "bad";
+          log(`Connect error: ${error.name}: ${error.message}`);
+        }
+      }
+
+      async function request(head, start, command, payload = [], timeoutMs = 1200) {
+        const bytes = frame(head, start, command, payload);
+        const seq = (bytes[2] << 8) | bytes[3];
+        const key = command;
+        const response = new Promise((resolve) => {
+          const timer = setTimeout(() => {
+            pending.delete(key);
+            resolve(null);
+          }, timeoutMs);
+          pending.set(key, { resolve, timer });
+        });
+        log(`-> report id=${REPORT_ID} seq=${seq} cmd=0x${command.toString(16).padStart(2, "0")}\n   ${hex(bytes)}`);
+        await device.sendReport(REPORT_ID, padReport(bytes));
+        return response;
+      }
+
+      async function readState() {
+        if (!device || !device.opened) return;
+        readBtn.disabled = true;
+        try {
+          const probes = [
+            ["EQ band count", 0x18, []],
+            ["Active preset", 0x16, []],
+            ["Global gain", 0x17, []],
+            ["Firmware", 0x0b, []],
+            ["USER1 name", 0x30, [0xa0]],
+            ["USER2 name", 0x30, [0xa1]],
+            ["UAC version", 0x20, []],
+            ["Volume max", 0x01, []],
+            ["Volume output", 0x02, []],
+            ["Volume output switch", 0x08, []],
+            ["Volume balance", 0x07, []],
+            ["DAC filter mode", 0x04, []],
+            ["LED light", 0x06, []],
+            ["EQ switch (may be unsupported)", 0x1a, []],
+            ...Array.from({ length: 10 }, (_, index) => [`EQ band ${index}`, 0x15, [index]]),
+          ];
+          for (const [label, command, payload] of probes) {
+            const reply = await request(0xbb, 0x0b, command, payload);
+            if (!reply) {
+              log(`${label}: no matching reply (timeout)`);
+            } else {
+              let extra = "";
+              if (label === "Active preset" && reply.payload.length > 0) {
+                presetInput.value = String(reply.payload[0]);
+              }
+              if (command === 0x30 && reply.payload.length > 1) {
+                extra = ` text=${JSON.stringify(new TextDecoder().decode(reply.payload.slice(1)).replaceAll("\0", ""))}`;
+              }
+              log(
+                `${label}: payload=[${hex(reply.payload)}] framing=${reply.framing}${extra}`,
+              );
+            }
+            await new Promise((resolve) => setTimeout(resolve, 90));
+          }
+        } catch (error) {
+          log(`Read error: ${error.name}: ${error.message}`);
+        } finally {
+          readBtn.disabled = false;
+        }
+      }
+
+      async function switchPreset() {
+        if (!device || !device.opened) return;
+        const value = Number(presetInput.value);
+        if (!Number.isInteger(value) || value < 0 || value > 255) {
+          log("Preset ID must be an integer from 0 to 255.");
+          return;
+        }
+        setPresetBtn.disabled = true;
+        try {
+          const reply = await request(0xaa, 0x0a, 0x16, [value]);
+          log(reply ? `Preset switch acknowledged (${reply.framing}).` : "Preset switch: no reply (timeout).");
+          let current = null;
+          let reachedTarget = false;
+          for (let attempt = 0; attempt < 40; attempt += 1) {
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            current = await request(0xbb, 0x0b, 0x16, []);
+            if (!current) continue;
+            if (current.payload[0] === value) {
+              reachedTarget = true;
+              break;
+            }
+          }
+          if (current) {
+            log(
+              reachedTarget
+                ? `Active preset is now ${current.payload[0]} (0x${current.payload[0].toString(16)}).`
+                : `Active preset did not reach ${value} within 20s; readback is ${current.payload[0]} (0x${current.payload[0].toString(16)}).`,
+            );
+          } else {
+            log("Could not read back the active preset.");
+          }
+        } catch (error) {
+          log(`Preset switch error: ${error.name}: ${error.message}`);
+        } finally {
+          setPresetBtn.disabled = false;
+        }
+      }
+
+      connectBtn.addEventListener("click", connect);
+      readBtn.addEventListener("click", readState);
+      setPresetBtn.addEventListener("click", switchPreset);
+      clearBtn.addEventListener("click", () => {
+        logLines.length = 0;
+        logEl.textContent = "Ready.";
+      });
+
+      (async () => {
+        if (!navigator.hid) {
+          statusEl.textContent = "WebHID is not available in this browser";
+          statusEl.className = "bad";
+          return;
+        }
+        const existing = await navigator.hid.getDevices();
+        const tiny = existing.find((d) => d.vendorId === VENDOR_ID && d.productId === PRODUCT_ID);
+        if (tiny) {
+          log("Found a previously granted Tiny A; reconnecting.");
+          await attach(tiny);
+        }
+      })().catch((error) => log(`Startup error: ${error.message}`));
+    </script>
+  </body>
+</html>

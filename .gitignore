@@ -1,0 +1,8 @@
+.DS_Store
+web/node_modules/
+web/dist/
+web/.vite/
+research-artifacts/pylibs/
+research-artifacts/github/clones/
+__pycache__/
+*.pyc

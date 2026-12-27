@@ -1,0 +1,6 @@
+Connected: FIIO SNOWSKY TINY A (path b'DevSrvsID:4295439579')
+After restore replug: active preset=0, firmware=1.3.0
+Preset 160 switch={'acknowledged': True, 'confirmed': True, 'active': 160} matches backup: True
+Preset 161 switch={'acknowledged': True, 'confirmed': True, 'active': 161} matches backup: True
+Preset 162 switch={'acknowledged': True, 'confirmed': True, 'active': 162} matches backup: True
+RESTORE VERIFICATION: PASSED

@@ -1,0 +1,20 @@
+Firmware API probe, 2026-12-27
+================================
+Endpoints taken from the official FiiO Control web bundle (device-firmware chunk):
+  GET /ucenter-api/get-latest-firmware
+  GET /ucenter-api/get-firmware-list
+TINY A deviceType = 115 (from the web bundle's model-ID table).
+
+Requests (no cipherSign; plain GET):
+  https://fiiocontrol.fiio.com/ucenter-api/get-latest-firmware?deviceType=115&lang=en&state=1&upgradeType=USB
+  https://fiiocontrol.fiio.com/ucenter-api/get-firmware-list?deviceType=115&lang=en&state=1&upgradeType=USB
+
+Responses:
+  HTTP 500
+  {"type":"about:blank","title":"SecurityException","status":500,"detail":"参数【cipherSign】解析异常","instance":"/get-latest-firmware"}
+  HTTP 500
+  {"type":"about:blank","title":"SecurityException","status":500,"detail":"参数【cipherSign】解析异常","instance":"/get-firmware-list"}
+
+Conclusion: the live web updater's availability for TINY A could not be verified without the
+app's encrypted cipherSign. The official firmware thread and the current bundle listing were
+used instead.

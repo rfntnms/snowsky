@@ -1,0 +1,7 @@
+Connected: FIIO SNOWSKY TINY A (path b'DevSrvsID:4295420759')
+Restoring preset 160 from backups/tiny-a-user-presets-2026-12-27.json
+set_preset(160): {'acknowledged': True, 'confirmed': True, 'active': 160}
+Q compensation pass 1: 5 band(s) adjusted
+Restore readback matches backup: True
+Restore save response: ack={'direction': 'ack', 'command': None, 'payload': '02770000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000', 'raw': '00ee02770000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000', 'short_ack': True} unsolicited=0
+NEXT: physically unplug and replug the TINY A, then run verify-restored --backup backups/tiny-a-user-presets-2026-12-27.json

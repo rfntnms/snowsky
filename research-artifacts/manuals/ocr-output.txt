@@ -1,0 +1,3 @@
+===== manuals/Tiny-A-vs-B-differences.png =====
+===== manuals/Tiny-A-page1.png =====
+===== manuals/Tiny-B-page1.png =====

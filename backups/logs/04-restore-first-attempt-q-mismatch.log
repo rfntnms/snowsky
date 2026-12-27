@@ -1,0 +1,6 @@
+Connected: FIIO SNOWSKY TINY A (path b'DevSrvsID:4295420759')
+Restoring preset 160 from backups/tiny-a-user-presets-2026-12-27.json
+set_preset(160): {'acknowledged': True, 'confirmed': True, 'active': 160}
+Restore readback matches backup: False
+  MISMATCH: band 3 expected {'position': 3, 'gain': -7.5, 'frequency': 13000, 'qValue': 6.82, 'filterType': 0}, got {'position': 3, 'gain': -7.5, 'frequency': 13000, 'qValue': 6.84, 'filterType': 0}
+  MISMATCH: band 9 expected {'position': 9, 'gain': -5.6, 'frequency': 9100, 'qValue': 6.22, 'filterType': 0}, got {'position': 9, 'gain': -5.6, 'frequency': 9100, 'qValue': 6.24, 'filterType': 0}
